@@ -31,12 +31,14 @@ interface DashboardProps {
   requests?: RequestWithEmployee[];
   isLoading?: boolean;
   hideNewRequestButton?: boolean;
+  readOnly?: boolean;
 }
 
 export function Dashboard({
   requests: requestsProp,
   isLoading: isLoadingProp,
   hideNewRequestButton = false,
+  readOnly = false,
 }: DashboardProps) {
   const { data: fetchedRequests = [], isLoading: fetchedLoading } = useRequests();
   const requests = requestsProp ?? fetchedRequests;
@@ -105,7 +107,7 @@ export function Dashboard({
           <div>
             <h2 className="text-2xl font-bold font-display text-foreground">Dashboard</h2>
             <p className="text-muted-foreground">
-              Track and manage multimedia requests
+              {readOnly ? 'View multimedia requests' : 'Track and manage multimedia requests'}
             </p>
           </div>
 
@@ -195,7 +197,7 @@ export function Dashboard({
             </div>
           </div>
 
-          <RequestsTable requests={filteredRequests} isLoading={isLoading} />
+          <RequestsTable requests={filteredRequests} isLoading={isLoading} readOnly={readOnly} />
         </div>
       </div>
     </div>

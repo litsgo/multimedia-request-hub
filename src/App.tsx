@@ -10,6 +10,7 @@ import Admin from "./pages/Admin";
 import RequestPage from "./pages/Request";
 import RequesterPage from "./pages/Requester";
 import RequesterAccountsPage from "./pages/RequesterAccounts";
+import PasswordResetPage from "./pages/PasswordReset";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -28,6 +29,7 @@ const App = () => (
               <Route path="/request" element={<RequestPage />} />
               <Route path="/requester" element={<RequesterPage />} />
               <Route path="/requester-accounts" element={<RequesterAccountsPage />} />
+              <Route path="/reset-password" element={<PasswordResetPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

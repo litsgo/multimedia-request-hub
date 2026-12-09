@@ -64,6 +64,22 @@ This project is built with:
 
 Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
 
+## Emailing completed request outputs
+
+The completion email function uses Resend and a private Supabase Storage bucket. Verify the sender address or domain with Resend, then configure the Supabase project secrets `RESEND_API_KEY`, `OUTPUT_EMAIL_FROM`, and `ADMIN_EMAIL` (`multimediabugemco@gmail.com` by default). Keep `ADMIN_EMAIL` aligned with `VITE_ADMIN_EMAIL` and the admin email in the storage upload policy. Apply the database migrations and deploy `complete-request-with-output` only after confirming the Supabase CLI is linked to the intended project:
+
+```sh
+supabase secrets set RESEND_API_KEY="your-resend-api-key" OUTPUT_EMAIL_FROM="Multimedia Requests <verified-sender@example.com>" ADMIN_EMAIL=multimediabugemco@gmail.com
+supabase db push
+supabase functions deploy complete-request-with-output
+```
+
+The requester-account migration backfills existing complete account metadata and syncs `auth.users` into `public.employees` on account creation and profile updates. Google users are added after their required requester profile is completed.
+
+## Password recovery
+
+The requester login sends a Supabase recovery link to the email address entered. The link opens `/reset-password`, where the requester chooses a new password without entering a code. For hosted Supabase projects, configure **Authentication → Email Templates → Reset Password** to use `{{ .ConfirmationURL }}`; the template is [recovery.html](./supabase/templates/recovery.html). Also allow `/reset-password` in the Auth redirect URL settings and configure Supabase Auth SMTP with a verified sender so recovery email can be delivered to registered addresses. The local recovery template path is set in `supabase/config.toml`.
+
 ## Can I connect a custom domain to my Lovable project?
 
 Yes, you can!

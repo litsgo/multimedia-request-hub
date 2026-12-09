@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { format } from 'date-fns';
 import { Eye, Trash2 } from 'lucide-react';
 import {
@@ -20,6 +20,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -34,33 +35,88 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { StatusBadge } from './StatusBadge';
 import { TaskTypeBadge } from './TaskTypeBadge';
-import { useUpdateRequestStatus, useDeleteRequest } from '@/hooks/useRequests';
+import {
+  MAX_REQUEST_OUTPUT_SIZE_BYTES,
+  useCompleteRequest,
+  useUpdateRequestStatus,
+  useDeleteRequest,
+} from '@/hooks/useRequests';
 import type { RequestWithEmployee, TaskStatus } from '@/types';
 import { STATUS_LABELS } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
+import { toast } from 'sonner';
 
 interface RequestsTableProps {
   requests: RequestWithEmployee[];
   isLoading?: boolean;
+  readOnly?: boolean;
 }
 
-export function RequestsTable({ requests, isLoading }: RequestsTableProps) {
+export function RequestsTable({ requests, isLoading, readOnly = false }: RequestsTableProps) {
   const updateStatus = useUpdateRequestStatus();
   const deleteRequest = useDeleteRequest();
+  const completeRequest = useCompleteRequest();
   const [selectedRequest, setSelectedRequest] = useState<RequestWithEmployee | null>(null);
   const [deleteRequestId, setDeleteRequestId] = useState<string | null>(null);
+  const [completionRequest, setCompletionRequest] = useState<RequestWithEmployee | null>(null);
+  const [completionFile, setCompletionFile] = useState<File | null>(null);
 
   const handleStatusChange = async (requestId: string, newStatus: TaskStatus) => {
     const request = requests.find((r) => r.id === requestId);
     if (!request) return;
 
+    if (newStatus === 'completed') {
+      setCompletionRequest(request);
+      setCompletionFile(null);
+      return;
+    }
+
     try {
       await updateStatus.mutateAsync({ id: requestId, status: newStatus });
     } catch (error) {
-      console.error(error);
+      toast.error(error instanceof Error ? error.message : 'Unable to update request status.');
     }
+  };
+
+  const handleCompleteRequest = async () => {
+    if (!completionRequest || !completionFile) return;
+    const recipientEmail = completionRequest.employee.email;
+    if (!recipientEmail) {
+      toast.error('The requester does not have a registered email address.');
+      return;
+    }
+
+    try {
+      const result = await completeRequest.mutateAsync({
+        requestId: completionRequest.id,
+        file: completionFile,
+      });
+      toast.success(`Output sent to ${result.recipientEmail}.`);
+      setCompletionRequest(null);
+      setCompletionFile(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to complete and email this request.');
+    }
+  };
+
+  const handleOutputFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (file && file.size > MAX_REQUEST_OUTPUT_SIZE_BYTES) {
+      toast.error('Output files must be 50 MB or smaller.');
+      event.target.value = '';
+      setCompletionFile(null);
+      return;
+    }
+    setCompletionFile(file);
+  };
+
+  const closeCompletionDialog = () => {
+    if (completeRequest.isPending) return;
+    setCompletionRequest(null);
+    setCompletionFile(null);
   };
 
   const handleDeleteConfirm = async () => {
@@ -153,22 +209,26 @@ export function RequestsTable({ requests, isLoading }: RequestsTableProps) {
                 {format(new Date(request.target_completion_date), 'MMM d, yyyy')}
               </TableCell>
               <TableCell>
-                <Select
-                  value={request.status}
-                  onValueChange={(value) => handleStatusChange(request.id, value as TaskStatus)}
-                  disabled={request.status === 'completed'}
-                >
-                  <SelectTrigger className="w-[140px] h-8 border-0 p-0 focus:ring-0 bg-green-600 hover:bg-green-700 disabled:bg-green-600" disabled={request.status === 'completed'}>
-                    <StatusBadge status={request.status} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.entries(STATUS_LABELS) as [TaskStatus, string][]).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {readOnly ? (
+                  <StatusBadge status={request.status} />
+                ) : (
+                  <Select
+                    value={request.status}
+                    onValueChange={(value) => handleStatusChange(request.id, value as TaskStatus)}
+                    disabled={request.status === 'completed'}
+                  >
+                    <SelectTrigger className="w-[140px] h-8 border-0 p-0 focus:ring-0 bg-green-600 hover:bg-green-700 disabled:bg-green-600" disabled={request.status === 'completed'}>
+                      <StatusBadge status={request.status} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.entries(STATUS_LABELS) as [TaskStatus, string][]).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-2">
@@ -181,21 +241,24 @@ export function RequestsTable({ requests, isLoading }: RequestsTableProps) {
                     <Eye className="h-4 w-4" />
                     View
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setDeleteRequestId(request.id)}
-                    className="gap-1 text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Delete
-                  </Button>
+                  {!readOnly ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setDeleteRequestId(request.id)}
+                      className="gap-1 text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Delete
+                    </Button>
+                  ) : null}
                 </div>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
-      </Table>      <Dialog open={!!selectedRequest} onOpenChange={() => setSelectedRequest(null)}>
+      </Table>
+      <Dialog open={!!selectedRequest} onOpenChange={() => setSelectedRequest(null)}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-display">Task Details</DialogTitle>
@@ -297,6 +360,60 @@ export function RequestsTable({ requests, isLoading }: RequestsTableProps) {
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(completionRequest)}
+        onOpenChange={(open) => {
+          if (!open) closeCompletionDialog();
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Complete request</DialogTitle>
+            <DialogDescription>
+              Attach the finished output. A private download link will be emailed to{' '}
+              {completionRequest?.employee.email || 'the requester'} and expire after 30 days.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Input
+              id="request-completion-output"
+              type="file"
+              onChange={handleOutputFileChange}
+              disabled={completeRequest.isPending}
+              aria-label="Attach completed request output"
+              required
+            />
+            <p className="text-sm text-muted-foreground">
+              Maximum file size: 50 MB.
+            </p>
+            {!completionRequest?.employee.email ? (
+              <p className="text-sm text-destructive">
+                Add a registered email to this requester account before completing the request.
+              </p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={closeCompletionDialog}
+              disabled={completeRequest.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCompleteRequest}
+              disabled={
+                !completionFile ||
+                !completionRequest?.employee.email ||
+                completeRequest.isPending
+              }
+            >
+              {completeRequest.isPending ? 'Sending output...' : 'Complete'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

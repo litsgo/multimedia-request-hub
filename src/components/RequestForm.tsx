@@ -46,13 +46,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { TASK_TYPE_LABELS } from '@/types';
 import type { TaskType } from '@/types';
 import { toast } from 'sonner';
-
-const employeeIdPattern = /^\d{4}-\d{3}$/;
+import { EMPLOYEE_ID_PATTERN } from '@/lib/requester-profile';
 
 const formSchema = z.object({
   employee_id: z.string()
     .min(1, 'Employee ID is required')
-    .regex(employeeIdPattern, 'Employee ID must be in format YYYY-BBB (e.g., 2025-322)'),
+    .regex(EMPLOYEE_ID_PATTERN, 'Employee ID must be in format YYYY-BBB (e.g., 2025-322)'),
   full_name: z.string().min(2, 'Full name must be at least 2 characters').max(100),
   branch: z.string().min(2, 'Branch is required').max(100),
   task_type: z.enum(['tarpaulin_design', 'video_editing', 'poster_layout', 'social_media_content', 'other'] as const),
@@ -119,6 +118,30 @@ export function RequestForm({ onSuccess }: RequestFormProps) {
   const taskType = form.watch('task_type');
   const photoDocumentationDates = form.watch('photo_documentation_dates');
   const [photoDocRange, setPhotoDocRange] = useState<{ from: Date | null; to?: Date | null }>({ from: null, to: null });
+
+  useEffect(() => {
+    const loadRequesterProfile = async () => {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error) {
+        toast.error('Unable to load your requester profile.');
+        return;
+      }
+      if (!user) return;
+
+      const profile = user.user_metadata;
+      if (!form.getValues('employee_id') && typeof profile.employee_id === 'string') {
+        form.setValue('employee_id', profile.employee_id);
+      }
+      if (!form.getValues('full_name') && typeof profile.full_name === 'string') {
+        form.setValue('full_name', profile.full_name);
+      }
+      if (!form.getValues('branch') && typeof profile.branch === 'string') {
+        form.setValue('branch', profile.branch);
+      }
+    };
+
+    void loadRequesterProfile();
+  }, [form]);
 
   useEffect(() => {
     if (taskType !== 'social_media_content') {

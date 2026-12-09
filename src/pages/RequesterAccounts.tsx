@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, ArrowLeft, Eye, Trash2 } from 'lucide-react';
 import { Header } from '@/components/Header';
@@ -11,6 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useEmployees, useUpdateEmployee, useDeleteEmployee } from '@/hooks/useEmployees';
 import type { Employee } from '@/types';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { getDashboardRole } from '@/lib/dashboard-access';
 
 const RequesterAccountsPage = () => {
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState('');
@@ -25,11 +27,51 @@ const RequesterAccountsPage = () => {
   const [isSavingEmployee, setIsSavingEmployee] = useState(false);
   const [dialogMode, setDialogMode] = useState<'view' | 'edit'>('view');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isCheckingAccess, setIsCheckingAccess] = useState(true);
   const navigate = useNavigate();
 
-  const { data: employees = [], isLoading: isEmployeesLoading } = useEmployees();
+  const {
+    data: employees = [],
+    isLoading: isEmployeesLoading,
+    isError: isEmployeesError,
+    error: employeesError,
+  } = useEmployees();
   const updateEmployee = useUpdateEmployee();
   const deleteEmployee = useDeleteEmployee();
+
+  useEffect(() => {
+    let active = true;
+
+    const checkAccess = async () => {
+      try {
+        const { data: { user }, error } = await supabase.auth.getUser();
+        if (error) throw error;
+        if (!active) return;
+
+        const role = user
+          ? getDashboardRole(user.email, user.user_metadata?.role)
+          : localStorage.getItem('admin:authenticated') === 'true'
+            ? 'admin'
+            : 'requester';
+
+        if (role === 'admin') {
+          setIsCheckingAccess(false);
+          return;
+        }
+
+        toast.error('Requester account management is restricted to admins.');
+        navigate('/admin', { replace: true });
+      } catch {
+        toast.error('Unable to verify admin access.');
+        navigate('/admin', { replace: true });
+      }
+    };
+
+    void checkAccess();
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
 
   const filteredEmployees = useMemo(() => {
     const query = employeeSearchQuery.trim().toLowerCase();
@@ -39,7 +81,7 @@ const RequesterAccountsPage = () => {
       const fullName = employee.full_name.toLowerCase();
       const employeeId = employee.employee_id.toLowerCase();
       const branch = employee.branch.toLowerCase();
-      const emailValue = employee.email?.toLowerCase() ?? '';
+      const emailValue = employee.email?.trim().toLowerCase() ?? '';
       return (
         fullName.includes(query) ||
         employeeId.includes(query) ||
@@ -125,6 +167,17 @@ const RequesterAccountsPage = () => {
     }
   };
 
+  if (isCheckingAccess) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main className="container mx-auto px-4 py-10 sm:px-6 lg:px-8" role="status">
+          Checking admin access...
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -154,6 +207,11 @@ const RequesterAccountsPage = () => {
                 className="pl-9"
               />
             </div>
+            {isEmployeesError ? (
+              <p className="text-sm text-destructive" role="alert">
+                Unable to load requester accounts: {employeesError.message}
+              </p>
+            ) : null}
 
             <div className="overflow-x-auto">
               <Table>

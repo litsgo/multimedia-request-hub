@@ -19,27 +19,55 @@ import type { RequestWithEmployee, TaskStatus, TaskType } from '@/types';
 import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { ADMIN_EMAIL, getDashboardRole, type DashboardRole } from '@/lib/dashboard-access';
+import { GOOGLE_SIGNUP_STARTED_AT_KEY } from '@/lib/google-signup';
 
 const Admin = () => {
-  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL ?? 'multimediabugemco@gmail.com';
+  const adminEmail = ADMIN_EMAIL;
   const adminPassword = import.meta.env.VITE_ADMIN_PASSWORD ?? 'multimediabugemco@2025';
   const { data: requests = [], isLoading } = useRequests();
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('admin:authenticated') === 'true';
-  });
+  const [dashboardRole, setDashboardRole] = useState<Exclude<DashboardRole, 'requester'> | null>(null);
+  const [hasCheckedSession, setHasCheckedSession] = useState(false);
   const navigate = useNavigate();
+  const isAuthenticated = dashboardRole !== null;
 
   useEffect(() => {
-    // Preserve admin authentication when redirected from the login page.
-    setIsAuthenticated(localStorage.getItem('admin:authenticated') === 'true');
+    let active = true;
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user?.email?.toLowerCase() === adminEmail.toLowerCase()) {
-        localStorage.setItem('admin:authenticated', 'true');
-        setIsAuthenticated(true);
+    const checkDashboardAccess = async () => {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (!active) return;
+
+        if (session?.user) {
+          const role = getDashboardRole(session.user.email, session.user.user_metadata?.role);
+          if (role === 'admin') {
+            localStorage.setItem('admin:authenticated', 'true');
+            setDashboardRole('admin');
+          } else if (role === 'viewer') {
+            localStorage.removeItem('admin:authenticated');
+            setDashboardRole('viewer');
+          } else {
+            localStorage.removeItem('admin:authenticated');
+            setDashboardRole(null);
+          }
+        } else {
+          setDashboardRole(localStorage.getItem('admin:authenticated') === 'true' ? 'admin' : null);
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Unable to verify dashboard access.');
+        setDashboardRole(null);
+      } finally {
+        if (active) setHasCheckedSession(true);
       }
-    });
-  }, [adminEmail]);
+    };
+
+    void checkDashboardAccess();
+    return () => {
+      active = false;
+    };
+  }, []);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -47,6 +75,7 @@ const Admin = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleGoogleSignIn = async () => {
+    sessionStorage.removeItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -122,7 +151,7 @@ const Admin = () => {
     event.preventDefault();
     if (email === adminEmail && password === adminPassword) {
       localStorage.setItem('admin:authenticated', 'true');
-      setIsAuthenticated(true);
+      setDashboardRole('admin');
       setEmail('');
       setPassword('');
       toast.success('Logged in successfully.');
@@ -134,7 +163,7 @@ const Admin = () => {
   const handleLogout = () => {
     localStorage.removeItem('admin:authenticated');
     void supabase.auth.signOut();
-    setIsAuthenticated(false);
+    setDashboardRole(null);
     toast.success('Logged out.');
     navigate('/');
   };
@@ -156,9 +185,11 @@ const Admin = () => {
                 onChange={(event) => setSelectedMonth(event.target.value)}
                 className="w-[180px]"
               />
-              <Button asChild variant="outline" className="gap-2">
-                <Link to="/requester-accounts">Manage Requester Account</Link>
-              </Button>
+              {dashboardRole === 'admin' ? (
+                <Button asChild variant="outline" className="gap-2">
+                  <Link to="/requester-accounts">Manage Requester Account</Link>
+                </Button>
+              ) : null}
               <Button onClick={handleExport} className="gap-2" disabled={isLoading}>
                 <Download className="h-4 w-4" />
                 Download CSV Report
@@ -170,7 +201,11 @@ const Admin = () => {
           ) : null}
         </div>
 
-        {!isAuthenticated ? (
+        {!hasCheckedSession ? (
+          <p className="py-12 text-center text-muted-foreground" role="status">
+            Checking dashboard access...
+          </p>
+        ) : !isAuthenticated ? (
           <div className="mx-auto max-w-md">
             <Card className="shadow-card">
               <CardHeader>
@@ -284,6 +319,7 @@ const Admin = () => {
               })} 
               isLoading={isLoading} 
               hideNewRequestButton 
+              readOnly={dashboardRole === 'viewer'}
             />
           </>
         )}

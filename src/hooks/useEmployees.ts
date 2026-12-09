@@ -5,6 +5,7 @@ import type { Employee } from '@/types';
 export function useEmployees() {
   return useQuery({
     queryKey: ['employees'],
+    refetchOnMount: 'always',
     queryFn: async (): Promise<Employee[]> => {
       const { data, error } = await supabase
         .from('employees')

@@ -1,6 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Request, RequestWithEmployee, TaskStatus, TaskType } from '@/types';
+import { ADMIN_EMAIL } from '@/lib/dashboard-access';
+
+export const MAX_REQUEST_OUTPUT_SIZE_BYTES = 50 * 1024 * 1024;
 
 export function useRequests() {
   return useQuery({
@@ -75,6 +78,62 @@ export function useUpdateRequestStatus() {
         .eq('id', id);
 
       if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['requests'] });
+      queryClient.invalidateQueries({ queryKey: ['user-requests'] });
+    },
+  });
+}
+
+export function useCompleteRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ requestId, file }: { requestId: string; file: File }) => {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        throw new Error('Sign in with the admin Google account to email request outputs.');
+      }
+      if (file.size > MAX_REQUEST_OUTPUT_SIZE_BYTES) {
+        throw new Error('Output files must be 50 MB or smaller.');
+      }
+
+      const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'output';
+      const outputPath = `${requestId}/${crypto.randomUUID()}-${safeFileName}`;
+      const { error: uploadError } = await supabase.storage
+        .from('request-outputs')
+        .upload(outputPath, file, {
+          contentType: file.type || 'application/octet-stream',
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data, error } = await supabase.functions.invoke('complete-request-with-output', {
+        body: {
+          requestId,
+          outputPath,
+          outputName: file.name,
+        },
+      });
+
+      if (error) {
+        if ('context' in error && error.context instanceof Response) {
+          const errorBody = await error.context.json().catch(() => null);
+          if (typeof errorBody?.error === 'string') {
+            throw new Error(errorBody.error);
+          }
+        }
+        throw error;
+      }
+
+      if (!data?.success || typeof data.recipientEmail !== 'string') {
+        throw new Error('The output email could not be sent.');
+      }
+
+      return { success: true as const, recipientEmail: data.recipientEmail };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['requests'] });

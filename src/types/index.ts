@@ -22,6 +22,9 @@ export interface Request {
   target_completion_date: string;
   status: TaskStatus;
   notes: string | null;
+  completion_output_path: string | null;
+  completion_output_name: string | null;
+  completed_at: string | null;
   facebook_post_image_url: string | null;
   dimension: string | null;
   created_at: string;
