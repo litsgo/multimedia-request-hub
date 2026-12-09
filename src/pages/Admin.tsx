@@ -18,8 +18,11 @@ import { STATUS_LABELS, TASK_TYPE_LABELS } from '@/types';
 import type { RequestWithEmployee, TaskStatus, TaskType } from '@/types';
 import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
 
 const Admin = () => {
+  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL ?? 'multimediabugemco@gmail.com';
+  const adminPassword = import.meta.env.VITE_ADMIN_PASSWORD ?? 'multimediabugemco@2025';
   const { data: requests = [], isLoading } = useRequests();
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return localStorage.getItem('admin:authenticated') === 'true';
@@ -29,15 +32,32 @@ const Admin = () => {
   useEffect(() => {
     // Preserve admin authentication when redirected from the login page.
     setIsAuthenticated(localStorage.getItem('admin:authenticated') === 'true');
-  }, []);
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user?.email?.toLowerCase() === adminEmail.toLowerCase()) {
+        localStorage.setItem('admin:authenticated', 'true');
+        setIsAuthenticated(true);
+      }
+    });
+  }, [adminEmail]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(() => format(new Date(), 'yyyy-MM'));
   const [searchQuery, setSearchQuery] = useState('');
 
-  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL ?? 'multimediabugemco@gmail.com';
-  const adminPassword = import.meta.env.VITE_ADMIN_PASSWORD ?? 'multimediabugemco@2025';
+  const handleGoogleSignIn = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/admin`,
+      },
+    });
+
+    if (error) {
+      toast.error(`Google sign in failed: ${error.message}`);
+    }
+  };
 
 
   const exportRows = useMemo(() => {
@@ -113,6 +133,7 @@ const Admin = () => {
 
   const handleLogout = () => {
     localStorage.removeItem('admin:authenticated');
+    void supabase.auth.signOut();
     setIsAuthenticated(false);
     toast.success('Logged out.');
     navigate('/');
@@ -157,6 +178,25 @@ const Admin = () => {
                 <CardDescription>Enter your admin credentials to continue.</CardDescription>
               </CardHeader>
               <CardContent>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mb-4 w-full gap-2"
+                  onClick={handleGoogleSignIn}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5">
+                    <path fill="#4285F4" d="M21.35 12.24c0-.74-.07-1.45-.19-2.14H12v4.05h5.24a4.48 4.48 0 0 1-1.94 2.94v2.77h3.14c1.84-1.69 2.91-4.18 2.91-7.62Z" />
+                    <path fill="#34A853" d="M12 21.77c2.62 0 4.82-.87 6.43-2.36l-3.14-2.77a6.03 6.03 0 0 1-8.98-3.17H3.09v2.86A10 10 0 0 0 12 21.77Z" />
+                    <path fill="#FBBC05" d="M6.31 13.47a6 6 0 0 1 0-3.94V6.67H3.09a10 10 0 0 0 0 9.66l3.22-2.86Z" />
+                    <path fill="#EA4335" d="M12 5.5c1.43 0 2.71.49 3.72 1.45l2.79-2.79A9.65 9.65 0 0 0 12 1.23a10 10 0 0 0-8.91 5.44l3.22 2.86A6 6 0 0 1 12 5.5Z" />
+                  </svg>
+                  Continue with Google
+                </Button>
+                <div className="mb-4 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-border" />
+                  <span className="text-xs text-muted-foreground">OR</span>
+                  <div className="h-px flex-1 bg-border" />
+                </div>
                 <form className="space-y-4" onSubmit={handleLogin}>
                   <div className="space-y-2">
                     <Label htmlFor="admin-email">Email</Label>
