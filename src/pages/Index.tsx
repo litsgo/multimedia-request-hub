@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
-import { PasswordRecoveryDialog } from '@/components/PasswordRecoveryDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -19,7 +18,6 @@ import {
 } from '@/lib/requester-profile';
 import { saveRequesterAccount, syncRequesterAccountFromUser } from '@/lib/requester-accounts';
 import { getDashboardRole } from '@/lib/dashboard-access';
-import { GOOGLE_SIGNUP_STARTED_AT_KEY, isExistingGoogleAccount } from '@/lib/google-signup';
 
 const BRANCHES = ['HO', 'MCBO', 'MBO', 'KBO', 'VBO', 'ABO', 'MFBO', 'KSBO', 'CAC', 'BLC'];
 
@@ -35,7 +33,6 @@ const Index = () => {
   const [position, setPosition] = useState('');
   const [loading, setLoading] = useState(false);
   const [requiresProfileCompletion, setRequiresProfileCompletion] = useState(false);
-  const [isPasswordRecoveryOpen, setIsPasswordRecoveryOpen] = useState(false);
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -46,38 +43,7 @@ const Index = () => {
     const handleAuthRedirect = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!active) return;
-      if (!session?.user) {
-        sessionStorage.removeItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
-        return;
-      }
-
-      const signupStartedAtValue = sessionStorage.getItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
-      if (signupStartedAtValue !== null) {
-        const signupStartedAt = Number(signupStartedAtValue);
-        if (isExistingGoogleAccount(session.user.created_at, signupStartedAt)) {
-          setAuthTab('signup');
-          const { error } = await supabase.auth.signOut();
-          if (!active) return;
-          if (error) {
-            toast({
-              title: 'Google account already in use',
-              description: 'Please sign out and use the Login tab to continue.',
-              variant: 'destructive',
-            });
-            return;
-          }
-
-          sessionStorage.removeItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
-          toast({
-            title: 'Google account already in use',
-            description: 'This Google account already has an account. Use the Login tab to sign in.',
-            variant: 'destructive',
-          });
-          return;
-        }
-
-        sessionStorage.removeItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
-      }
+      if (!session?.user) return;
 
       const user = session.user;
       const userRole = getDashboardRole(user.email, user.user_metadata?.role);
@@ -126,36 +92,9 @@ const Index = () => {
     };
   }, [navigate, toast]);
 
-  const handleGoogleSignIn = async (mode: 'login' | 'signup') => {
-    setLoading(true);
-    if (mode === 'signup') {
-      sessionStorage.setItem(GOOGLE_SIGNUP_STARTED_AT_KEY, String(Date.now()));
-    } else {
-      sessionStorage.removeItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
-    }
-
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/`,
-      },
-    });
-
-    if (error) {
-      sessionStorage.removeItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
-      toast({
-        title: 'Google Sign In Failed',
-        description: error.message,
-        variant: 'destructive',
-      });
-      setLoading(false);
-    }
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    sessionStorage.removeItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
 
     // If username "admin" is entered, use the admin email
     const loginEmail = email === 'admin' ? 'multimediabugemco@gmail.com' : email;
@@ -201,7 +140,6 @@ const Index = () => {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    sessionStorage.removeItem(GOOGLE_SIGNUP_STARTED_AT_KEY);
     if (!isValidEmployeeId(employeeId)) {
       toast({
         title: 'Invalid Employee ID',
@@ -468,26 +406,6 @@ const Index = () => {
                   <TabsTrigger value="signup">Sign Up</TabsTrigger>
                 </TabsList>
                 <TabsContent value="login">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="mb-4 w-full gap-2"
-                    disabled={loading}
-                    onClick={() => handleGoogleSignIn('login')}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5">
-                      <path fill="#4285F4" d="M21.35 12.24c0-.74-.07-1.45-.19-2.14H12v4.05h5.24a4.48 4.48 0 0 1-1.94 2.94v2.77h3.14c1.84-1.69 2.91-4.18 2.91-7.62Z" />
-                      <path fill="#34A853" d="M12 21.77c2.62 0 4.82-.87 6.43-2.36l-3.14-2.77a6.03 6.03 0 0 1-8.98-3.17H3.09v2.86A10 10 0 0 0 12 21.77Z" />
-                      <path fill="#FBBC05" d="M6.31 13.47a6 6 0 0 1 0-3.94V6.67H3.09a10 10 0 0 0 0 9.66l3.22-2.86Z" />
-                      <path fill="#EA4335" d="M12 5.5c1.43 0 2.71.49 3.72 1.45l2.79-2.79A9.65 9.65 0 0 0 12 1.23a10 10 0 0 0-8.91 5.44l3.22 2.86A6 6 0 0 1 12 5.5Z" />
-                    </svg>
-                    Continue with Google
-                  </Button>
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-border" />
-                    <span className="text-xs text-muted-foreground">OR</span>
-                    <div className="h-px flex-1 bg-border" />
-                  </div>
                   <form onSubmit={handleLogin} className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="login-email">Email</Label>
@@ -526,41 +444,8 @@ const Index = () => {
                       {loading ? 'Signing in...' : 'Sign In'}
                     </Button>
                   </form>
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="mt-2 h-auto px-0"
-                    onClick={() => setIsPasswordRecoveryOpen(true)}
-                  >
-                    Forgot password?
-                  </Button>
-                  <PasswordRecoveryDialog
-                    open={isPasswordRecoveryOpen}
-                    initialEmail={email}
-                    onOpenChange={setIsPasswordRecoveryOpen}
-                  />
                 </TabsContent>
                 <TabsContent value="signup">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="mb-4 w-full gap-2"
-                    disabled={loading}
-                    onClick={() => handleGoogleSignIn('signup')}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5">
-                      <path fill="#4285F4" d="M21.35 12.24c0-.74-.07-1.45-.19-2.14H12v4.05h5.24a4.48 4.48 0 0 1-1.94 2.94v2.77h3.14c1.84-1.69 2.91-4.18 2.91-7.62Z" />
-                      <path fill="#34A853" d="M12 21.77c2.62 0 4.82-.87 6.43-2.36l-3.14-2.77a6.03 6.03 0 0 1-8.98-3.17H3.09v2.86A10 10 0 0 0 12 21.77Z" />
-                      <path fill="#FBBC05" d="M6.31 13.47a6 6 0 0 1 0-3.94V6.67H3.09a10 10 0 0 0 0 9.66l3.22-2.86Z" />
-                      <path fill="#EA4335" d="M12 5.5c1.43 0 2.71.49 3.72 1.45l2.79-2.79A9.65 9.65 0 0 0 12 1.23a10 10 0 0 0-8.91 5.44l3.22 2.86A6 6 0 0 1 12 5.5Z" />
-                    </svg>
-                    Continue with Google
-                  </Button>
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-border" />
-                    <span className="text-xs text-muted-foreground">OR</span>
-                    <div className="h-px flex-1 bg-border" />
-                  </div>
                   <form onSubmit={handleSignUp} className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="signup-email">Email</Label>

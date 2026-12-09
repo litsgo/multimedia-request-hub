@@ -74,11 +74,7 @@ supabase db push
 supabase functions deploy complete-request-with-output
 ```
 
-The requester-account migration backfills existing complete account metadata and syncs `auth.users` into `public.employees` on account creation and profile updates. Google users are added after their required requester profile is completed.
-
-## Password recovery
-
-The requester login sends a Supabase recovery link to the email address entered. The link opens `/reset-password`, where the requester chooses a new password without entering a code. For hosted Supabase projects, configure **Authentication → Email Templates → Reset Password** to use `{{ .ConfirmationURL }}`; the template is [recovery.html](./supabase/templates/recovery.html). Also allow `/reset-password` in the Auth redirect URL settings and configure Supabase Auth SMTP with a verified sender so recovery email can be delivered to registered addresses. The local recovery template path is set in `supabase/config.toml`.
+The requester-account migration backfills existing complete account metadata and syncs `auth.users` into `public.employees` on account creation and profile updates.
 
 ## Can I connect a custom domain to my Lovable project?
 

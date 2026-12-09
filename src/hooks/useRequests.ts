@@ -94,7 +94,7 @@ export function useCompleteRequest() {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-        throw new Error('Sign in with the admin Google account to email request outputs.');
+        throw new Error('Sign in with the admin Supabase account to email request outputs.');
       }
       if (file.size > MAX_REQUEST_OUTPUT_SIZE_BYTES) {
         throw new Error('Output files must be 50 MB or smaller.');

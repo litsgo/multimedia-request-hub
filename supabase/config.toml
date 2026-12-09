@@ -2,10 +2,3 @@ project_id = "xenltnqugyvxzlbrwwwl"
 
 [functions.complete-request-with-output]
 verify_jwt = true
-
-[auth]
-additional_redirect_urls = ["http://localhost:5173/**"]
-
-[auth.email.template.recovery]
-subject = "Reset your Multimedia Request Hub password"
-content_path = "./supabase/templates/recovery.html"
