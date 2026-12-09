@@ -8,20 +8,32 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { requiresGoogleRequesterProfile } from '@/lib/requester-profile';
 
 const RequesterPage = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
     const checkAuth = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        navigate('/');
+      try {
+        const { data: { user }, error } = await supabase.auth.getUser();
+        if (error) throw error;
+
+        if (!user || requiresGoogleRequesterProfile(user)) {
+          navigate('/', { replace: true });
+          return;
+        }
+
+        setCheckingAuth(false);
+      } catch {
+        toast.error('Unable to verify your account. Please sign in again.');
+        navigate('/', { replace: true });
       }
     };
-    checkAuth();
+    void checkAuth();
   }, [navigate]);
 
   const handleLogout = async () => {
@@ -38,6 +50,17 @@ const RequesterPage = () => {
       setLoggingOut(false);
     }
   };
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main className="container mx-auto px-4 py-10 sm:px-6 lg:px-8" role="status">
+          Checking your account...
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

@@ -10,6 +10,9 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { requiresGoogleRequesterProfile } from '@/lib/requester-profile';
+
+const BRANCHES = ['HO', 'MCBO', 'MBO', 'KBO', 'VBO', 'ABO', 'MFBO', 'KSBO', 'CAC', 'BLC'];
 
 const Index = () => {
   const [email, setEmail] = useState('');
@@ -21,6 +24,7 @@ const Index = () => {
   const [branch, setBranch] = useState('');
   const [position, setPosition] = useState('');
   const [loading, setLoading] = useState(false);
+  const [requiresProfileCompletion, setRequiresProfileCompletion] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -28,14 +32,26 @@ const Index = () => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session?.user) return;
 
-      const emailAddress = session.user.email?.toLowerCase();
-      const metadataRole = session.user.user_metadata?.role;
+      const user = session.user;
+      const emailAddress = user.email?.toLowerCase();
+      const metadataRole = user.user_metadata?.role;
       const userRole = metadataRole || (emailAddress === 'multimediabugemco@gmail.com' ? 'admin' : 'requester');
 
       if (userRole === 'admin') {
         localStorage.setItem('admin:authenticated', 'true');
+        navigate('/admin', { replace: true });
+        return;
       }
-      navigate(userRole === 'admin' ? '/admin' : '/requester', { replace: true });
+
+      if (requiresGoogleRequesterProfile(user)) {
+        setFullName(user.user_metadata?.full_name || user.user_metadata?.name || '');
+        setBranch(user.user_metadata?.branch || '');
+        setPosition(user.user_metadata?.position || '');
+        setRequiresProfileCompletion(true);
+        return;
+      }
+
+      navigate('/requester', { replace: true });
     });
   }, [navigate]);
 
@@ -153,6 +169,116 @@ const Index = () => {
       setLoading(false);
     }
   };
+
+  const handleGoogleProfileSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedFullName = fullName.trim();
+    const trimmedPosition = position.trim();
+
+    if (trimmedFullName.length < 2 || !branch || trimmedPosition.length < 2) {
+      toast({
+        title: 'Complete your profile',
+        description: 'Enter your full name and position, and select your branch.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        data: {
+          full_name: trimmedFullName,
+          branch,
+          position: trimmedPosition,
+        },
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: 'Profile Saved',
+        description: 'Your requester details have been saved.',
+      });
+      navigate('/requester', { replace: true });
+    } catch (error) {
+      toast({
+        title: 'Unable to save profile',
+        description: error instanceof Error ? error.message : 'Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (requiresProfileCompletion) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-md">
+            <Card className="shadow-card">
+              <CardHeader className="text-center">
+                <CardTitle className="font-display text-2xl">Complete Your Requester Profile</CardTitle>
+                <CardDescription>
+                  Please provide these details before continuing to your requester dashboard.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleGoogleProfileSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="google-full-name">Full Name</Label>
+                    <Input
+                      id="google-full-name"
+                      type="text"
+                      value={fullName}
+                      onChange={(event) => setFullName(event.target.value)}
+                      minLength={2}
+                      maxLength={100}
+                      autoComplete="name"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="google-branch">Branch</Label>
+                    <Select value={branch} onValueChange={setBranch}>
+                      <SelectTrigger id="google-branch" aria-label="Branch">
+                        <SelectValue placeholder="Select your branch" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BRANCHES.map((branchOption) => (
+                          <SelectItem key={branchOption} value={branchOption}>
+                            {branchOption}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="google-position">Position</Label>
+                    <Input
+                      id="google-position"
+                      type="text"
+                      placeholder="Enter your position"
+                      value={position}
+                      onChange={(event) => setPosition(event.target.value)}
+                      minLength={2}
+                      maxLength={100}
+                      required
+                    />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={loading}>
+                    {loading ? 'Saving profile...' : 'Save and Continue'}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -283,16 +409,11 @@ const Index = () => {
                           <SelectValue placeholder="Select your branch" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="HO">HO</SelectItem>
-                          <SelectItem value="MCBO">MCBO</SelectItem>
-                          <SelectItem value="MBO">MBO</SelectItem>
-                          <SelectItem value="KBO">KBO</SelectItem>
-                          <SelectItem value="VBO">VBO</SelectItem>
-                          <SelectItem value="ABO">ABO</SelectItem>
-                          <SelectItem value="MFBO">MFBO</SelectItem>
-                          <SelectItem value="KSBO">KSBO</SelectItem>
-                          <SelectItem value="CAC">CAC</SelectItem>
-                          <SelectItem value="BLC">BLC</SelectItem>
+                          {BRANCHES.map((branchOption) => (
+                            <SelectItem key={branchOption} value={branchOption}>
+                              {branchOption}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
