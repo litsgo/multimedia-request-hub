@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
+import { MarketingBackdrop } from '@/components/MarketingBackdrop';
+import { RequestFlowAnimation } from '@/components/RequestFlowAnimation';
+import { RequestMascot } from '@/components/RequestMascot';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -447,9 +450,24 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <main className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-md">
-          <Card className="shadow-card overflow-hidden border-t-4 border-t-primary">
+      <main className="relative isolate container mx-auto px-4 py-12 sm:px-6 lg:px-8">
+        <MarketingBackdrop />
+        <div className="mx-auto max-w-4xl">
+          <div className="mx-auto mb-8 max-w-md text-center animate-fade-in">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+              Request &middot; Create &middot; Deliver
+            </p>
+            <h2 className="mb-6 font-display text-2xl font-bold text-foreground sm:text-3xl">
+              Your marketing visuals, <span className="text-primary">on request</span>
+            </h2>
+            <RequestFlowAnimation />
+          </div>
+          <div className="flex flex-col items-center gap-4 md:flex-row md:items-center md:justify-center md:gap-8">
+            <RequestMascot
+              className="w-36 shrink-0 animate-fade-in md:w-56 lg:w-64"
+              message="Hi, I'm Reqi! Sign in and tell me what you need."
+            />
+            <Card className="w-full max-w-md shadow-card overflow-hidden border-t-4 border-t-primary animate-fade-in">
             <CardHeader className="text-center">
               <CardTitle className="font-display text-2xl text-primary">Multimedia Request Hub</CardTitle>
               <CardDescription>
@@ -626,6 +644,7 @@ const Index = () => {
               </Tabs>
             </CardContent>
           </Card>
+          </div>
         </div>
       </main>
     </div>

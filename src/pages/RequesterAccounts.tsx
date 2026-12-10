@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ArrowLeft, Eye, EyeOff, KeyRound, Trash2 } from 'lucide-react';
+import { Search, ArrowLeft, Eye, EyeOff, KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,11 +14,19 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { ADMIN_EMAIL, getDashboardRole } from '@/lib/dashboard-access';
 import { formatEmployeeId } from '@/lib/requester-profile';
+import { ReqiConfirmDialog } from '@/components/ReqiConfirmDialog';
+import { RequestMascot } from '@/components/RequestMascot';
+
+function firstNameOf(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] || 'this requester';
+}
 
 const RequesterAccountsPage = () => {
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState('');
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [passwordEmployee, setPasswordEmployee] = useState<Employee | null>(null);
+  // Set after the temporary password is emailed; Reqi celebrates briefly before the dialog closes.
+  const [passwordEmailedTo, setPasswordEmailedTo] = useState<string | null>(null);
   const [temporaryPassword, setTemporaryPassword] = useState('');
   const [confirmTemporaryPassword, setConfirmTemporaryPassword] = useState('');
   const [showTemporaryPassword, setShowTemporaryPassword] = useState(false);
@@ -75,6 +83,17 @@ const RequesterAccountsPage = () => {
     };
   }, [navigate]);
 
+  const trimmedSearch = employeeSearchQuery.trim();
+  const reqiIdleMessage = isEmployeesLoading
+    ? 'Gathering the requester accounts...'
+    : isEmployeesError
+      ? "Uh oh, I couldn't load the accounts. Try refreshing the page."
+      : trimmedSearch
+        ? null
+        : employees.length === 0
+          ? 'No requester accounts yet. They appear here when people sign up.'
+          : `Hi, Admin! There ${employees.length === 1 ? 'is 1 requester account' : `are ${employees.length} requester accounts`}. Need to edit one, set a temporary password, or tidy up? I'm here to help.`;
+
   const filteredEmployees = useMemo(() => {
     const query = employeeSearchQuery.trim().toLowerCase();
     if (!query) return employees;
@@ -92,6 +111,12 @@ const RequesterAccountsPage = () => {
       );
     });
   }, [employees, employeeSearchQuery]);
+
+  const reqiMessage =
+    reqiIdleMessage ??
+    (filteredEmployees.length === 0
+      ? `Hmm, no one matches "${trimmedSearch}". Try a different name, email, branch, or Employee ID.`
+      : `Found ${filteredEmployees.length} matching account${filteredEmployees.length === 1 ? '' : 's'}!`);
 
   const openEmployeeEditor = (employee: Employee) => {
     setDialogMode('edit');
@@ -123,6 +148,7 @@ const RequesterAccountsPage = () => {
   };
 
   const closePasswordDialog = () => {
+    setPasswordEmailedTo(null);
     setPasswordEmployee(null);
     setTemporaryPassword('');
     setConfirmTemporaryPassword('');
@@ -189,6 +215,20 @@ const RequesterAccountsPage = () => {
     }
   };
 
+  // Reqi coaches the admin through the Set Password form as they type.
+  const passwordReqi = ((): { message: string; mood: 'idle' | 'working' | 'celebrate' } => {
+    const name = firstNameOf(passwordEmployee?.full_name ?? '');
+    if (passwordEmailedTo) return { message: `Done! I emailed the temporary password to ${passwordEmailedTo}.`, mood: 'celebrate' };
+    if (isSettingPassword) return { message: 'Setting the password and emailing it now...', mood: 'working' };
+    if (!temporaryPassword) return { message: `Let's create a temporary password for ${name}!`, mood: 'idle' };
+    if (temporaryPassword.trim().length < 8) return { message: 'A little longer, please. At least 8 characters.', mood: 'working' };
+    if (!confirmTemporaryPassword) return { message: 'Nice! Now type it once more to confirm.', mood: 'idle' };
+    if (temporaryPassword !== confirmTemporaryPassword) return { message: "Hmm, the two passwords don't match yet.", mood: 'working' };
+    return passwordEmployee?.email
+      ? { message: `Looks good! I'll email it to ${passwordEmployee.email}.`, mood: 'idle' }
+      : { message: "Looks good! There's no email on file, so share it with them yourself.", mood: 'idle' };
+  })();
+
   const handleSetTemporaryPassword = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!passwordEmployee) return;
@@ -242,7 +282,11 @@ const RequesterAccountsPage = () => {
 
       if (!data?.success) throw new Error('The temporary password could not be set.');
       if (data.emailSent) {
-        toast.success(`Temporary password set and emailed to ${data.recipientEmail ?? passwordEmployee.email}.`);
+        const emailedTo = data.recipientEmail ?? passwordEmployee.email ?? 'the requester';
+        toast.success(`Temporary password set and emailed to ${emailedTo}.`);
+        setPasswordEmailedTo(emailedTo);
+        window.setTimeout(closePasswordDialog, 1800);
+        return;
       } else {
         toast.warning(
           `Temporary password set, but the email was not sent${data.emailError ? ` (${data.emailError})` : ''}. Share the password with the requester securely.`,
@@ -286,6 +330,15 @@ const RequesterAccountsPage = () => {
           </Button>
         </div>
 
+        <div className="mb-6 flex items-center overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-5 animate-fade-in">
+          <RequestMascot
+            svgClassName="w-20 sm:w-24"
+            bubbleSide="right"
+            mood={isEmployeesLoading ? 'working' : 'idle'}
+            message={reqiMessage}
+          />
+        </div>
+
         <Card className="shadow-card overflow-hidden border-t-4 border-t-primary">
           <CardHeader>
             <CardTitle className="font-display text-xl">Requester Accounts</CardTitle>
@@ -325,18 +378,19 @@ const RequesterAccountsPage = () => {
                       <TableCell>{employee.branch}</TableCell>
                       <TableCell>{employee.email ?? 'No email'}</TableCell>
                       <TableCell className="flex flex-wrap gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => openEmployeeViewer(employee)}>
+                        <Button size="sm" variant="ghost" className="action-btn action-btn-eye" onClick={() => openEmployeeViewer(employee)}>
                           <Eye className="mr-1 h-4 w-4" />
                           View
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => openPasswordDialog(employee)}>
+                        <Button size="sm" variant="outline" className="action-btn action-btn-key" onClick={() => openPasswordDialog(employee)}>
                           <KeyRound className="mr-1 h-4 w-4" />
                           Set password
                         </Button>
-                        <Button size="sm" onClick={() => openEmployeeEditor(employee)}>
+                        <Button size="sm" className="action-btn action-btn-pencil" onClick={() => openEmployeeEditor(employee)}>
+                          <Pencil className="mr-1 h-4 w-4" />
                           Edit
                         </Button>
-                        <Button size="sm" variant="destructive" onClick={() => openDeleteEmployeeDialog(employee)}>
+                        <Button size="sm" variant="destructive" className="action-btn action-btn-trash" onClick={() => openDeleteEmployeeDialog(employee)}>
                           <Trash2 className="mr-1 h-4 w-4" />
                           Delete
                         </Button>
@@ -345,8 +399,15 @@ const RequesterAccountsPage = () => {
                   ))}
                   {filteredEmployees.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
-                        {isEmployeesLoading ? 'Loading requester accounts...' : 'No requester accounts found.'}
+                      <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                        {isEmployeesLoading ? (
+                          'Loading requester accounts...'
+                        ) : (
+                          <div className="flex flex-col items-center gap-2">
+                            <RequestMascot hideBubble svgClassName="w-16" message="No requester accounts found." />
+                            No requester accounts found.
+                          </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   ) : null}
@@ -366,6 +427,23 @@ const RequesterAccountsPage = () => {
                   : 'Update the requester name, employee ID, branch, or email.'}
               </DialogDescription>
             </DialogHeader>
+            {selectedEmployee ? (
+              <div
+                key={`${selectedEmployee.id}-${dialogMode}`}
+                className="reqi-slide-in flex items-center overflow-hidden rounded-xl border border-primary/20 bg-primary/5 px-3 py-2"
+              >
+                <RequestMascot
+                  svgClassName="w-14"
+                  bubbleSide="right"
+                  mood={dialogMode === 'edit' ? 'working' : 'idle'}
+                  message={
+                    dialogMode === 'edit'
+                      ? `Editing ${firstNameOf(selectedEmployee.full_name)}'s details. Don't forget to save!`
+                      : `Here's ${firstNameOf(selectedEmployee.full_name)}'s account. Need a change? Click Edit.`
+                  }
+                />
+              </div>
+            ) : null}
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
                 <Label htmlFor="requester-account-name">Requester Name / Username</Label>
@@ -421,24 +499,22 @@ const RequesterAccountsPage = () => {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={isDeleteDialogOpen} onOpenChange={(open) => !open && setIsDeleteDialogOpen(false)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Delete requester account</DialogTitle>
-              <DialogDescription>
-                This permanently deletes {selectedEmployee?.full_name ?? 'this requester account'} from Supabase Auth and requester accounts, including all associated requests and their uploaded files. This action cannot be undone.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsDeleteDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" onClick={handleDeleteEmployee} disabled={deleteEmployee.isPending}>
-                {deleteEmployee.isPending ? 'Deleting...' : 'Delete account'}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ReqiConfirmDialog
+          open={isDeleteDialogOpen}
+          onOpenChange={(open) => {
+            // Cancelling closes everything instead of falling back to the account details dialog.
+            if (!open && !deleteEmployee.isPending) closeEmployeeEditor();
+          }}
+          destructive
+          pending={deleteEmployee.isPending}
+          bubble="Hold on! This one is a big deal."
+          title={`Delete ${selectedEmployee?.full_name ?? 'this requester'}'s account?`}
+          description={`Reqi will permanently remove ${selectedEmployee?.full_name ?? 'this requester'}'s login, requester account, and every request and uploaded file they have. They won't be able to sign in again. This can't be undone.`}
+          cancelLabel="Keep account"
+          confirmLabel="Yes, delete account"
+          pendingLabel="Deleting..."
+          onConfirm={handleDeleteEmployee}
+        />
 
         <Dialog
           open={Boolean(passwordEmployee)}
@@ -451,6 +527,20 @@ const RequesterAccountsPage = () => {
                 Set a new password for {passwordEmployee?.full_name ?? 'this requester'}. Existing passwords cannot be viewed. The temporary password will be emailed to {passwordEmployee?.email ?? 'the requester\'s registered email'}; they can change it from their profile.
               </DialogDescription>
             </DialogHeader>
+            {passwordEmployee ? (
+              <div
+                key={passwordEmployee.id}
+                className="reqi-slide-in flex items-center overflow-hidden rounded-xl border border-primary/20 bg-primary/5 px-3 py-2"
+                aria-live="polite"
+              >
+                <RequestMascot
+                  svgClassName="w-14"
+                  bubbleSide="right"
+                  mood={passwordReqi.mood}
+                  message={passwordReqi.message}
+                />
+              </div>
+            ) : null}
             <form onSubmit={handleSetTemporaryPassword} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="requester-temporary-password">Temporary password</Label>
@@ -497,11 +587,12 @@ const RequesterAccountsPage = () => {
                   type="submit"
                   disabled={
                     isSettingPassword ||
+                    Boolean(passwordEmailedTo) ||
                     temporaryPassword.trim().length < 8 ||
                     temporaryPassword !== confirmTemporaryPassword
                   }
                 >
-                  {isSettingPassword ? 'Updating...' : 'Update password'}
+                  {passwordEmailedTo ? 'Done!' : isSettingPassword ? 'Updating...' : 'Update password'}
                 </Button>
               </DialogFooter>
             </form>

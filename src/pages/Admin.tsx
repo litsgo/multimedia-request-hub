@@ -21,11 +21,20 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { getDashboardRole, type DashboardRole } from '@/lib/dashboard-access';
 import { describeLoginError } from '@/lib/login-errors';
+import { RequestMascot } from '@/components/RequestMascot';
+import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
+
+// Reqi greets the admin as "Admin" and everyone else by first name.
+function getWelcomeName(role: DashboardRole, fullName: unknown): string {
+  if (role === 'admin') return 'Admin';
+  return typeof fullName === 'string' && fullName.trim() ? fullName.trim().split(/\s+/)[0] : 'there';
+}
 
 const Admin = () => {
   const { data: requests = [], isLoading } = useRequests();
   const [dashboardRole, setDashboardRole] = useState<Exclude<DashboardRole, 'requester'> | null>(null);
   const [hasCheckedSession, setHasCheckedSession] = useState(false);
+  const [welcomeName, setWelcomeName] = useState('there');
   const navigate = useNavigate();
   const isAuthenticated = dashboardRole !== null;
 
@@ -40,6 +49,7 @@ const Admin = () => {
 
         if (session?.user) {
           const role = getDashboardRole(session.user.email);
+          setWelcomeName(getWelcomeName(role, session.user.user_metadata?.full_name));
           setDashboardRole(role === 'requester' ? null : role);
         } else {
           // Admin actions (complete, set password, delete) need a real Supabase session,
@@ -194,6 +204,7 @@ const Admin = () => {
         }
 
         setDashboardRole(role);
+        setWelcomeName(getWelcomeName(role, data.user.user_metadata?.full_name));
         setEmail('');
         setPassword('');
         toast.success('Logged in successfully.');
@@ -252,9 +263,9 @@ const Admin = () => {
                   <Link to="/requester">My Requester Page</Link>
                 </Button>
               ) : null}
-              <Button variant="outline" onClick={handleLogout}>
-                Log out
-              </Button>
+              <ReqiLogoutDialog audience={dashboardRole === 'admin' ? 'admin' : 'viewer'} onConfirm={handleLogout}>
+                <Button variant="outline">Log out</Button>
+              </ReqiLogoutDialog>
             </div>
           ) : null}
         </div>
@@ -264,8 +275,12 @@ const Admin = () => {
             Checking dashboard access...
           </p>
         ) : !isAuthenticated ? (
-          <div className="mx-auto max-w-md">
-            <Card className="shadow-card overflow-hidden border-t-4 border-t-primary">
+          <div className="mx-auto flex max-w-4xl flex-col items-center gap-4 md:flex-row md:justify-center md:gap-8">
+            <RequestMascot
+              className="w-36 animate-fade-in md:w-52"
+              message="Hi, I'm Reqi! Welcome back. Sign in and let's get to work."
+            />
+            <Card className="w-full max-w-md shadow-card overflow-hidden border-t-4 border-t-primary animate-fade-in">
               <CardHeader>
                 <CardTitle className="font-display text-xl">Admin Login</CardTitle>
                 <CardDescription>
@@ -360,6 +375,7 @@ const Admin = () => {
               })} 
               isLoading={isLoading} 
               hideNewRequestButton
+              welcomeName={welcomeName}
               readOnly={dashboardRole === 'viewer' || dashboardRole === 'viewer-requester'}
             />
           </>

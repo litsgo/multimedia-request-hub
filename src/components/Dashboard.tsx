@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StatsCard } from './StatsCard';
+import { RequestMascot } from './RequestMascot';
 import { RequestForm } from './RequestForm';
 import { RequestsTable } from './RequestsTable';
 import { useRequests } from '@/hooks/useRequests';
@@ -32,6 +33,8 @@ interface DashboardProps {
   isLoading?: boolean;
   hideNewRequestButton?: boolean;
   readOnly?: boolean;
+  /** Name Reqi greets in the header, e.g. "Admin" or the viewer's first name. */
+  welcomeName?: string;
 }
 
 export function Dashboard({
@@ -39,6 +42,7 @@ export function Dashboard({
   isLoading: isLoadingProp,
   hideNewRequestButton = false,
   readOnly = false,
+  welcomeName,
 }: DashboardProps) {
   const { data: fetchedRequests = [], isLoading: fetchedLoading } = useRequests();
   const requests = requestsProp ?? fetchedRequests;
@@ -99,16 +103,37 @@ export function Dashboard({
     return { total, pending, inProgress, completed, cancelled };
   }, [filteredRequests]);
 
+  const mascotStatus = isLoading
+    ? 'Gathering the latest requests...'
+    : stats.total === 0
+      ? 'No requests here yet. All quiet!'
+      : readOnly
+        ? `Here are ${stats.total} request${stats.total === 1 ? '' : 's'} for you to review.`
+        : stats.pending > 0
+          ? `${stats.pending} new request${stats.pending === 1 ? ' is' : 's are'} waiting. Let's get creating!`
+          : stats.inProgress > 0
+            ? `${stats.inProgress} in progress and nothing new waiting. Keep it up!`
+            : 'All caught up! Every request is handled.';
+  const mascotMessage = welcomeName ? `Welcome back, ${welcomeName}! ${mascotStatus}` : mascotStatus;
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">
-          <div>
-            <h2 className="text-2xl font-bold font-display text-foreground">Dashboard</h2>
-            <p className="text-muted-foreground">
-              {readOnly ? 'View multimedia requests' : 'Track and manage multimedia requests'}
-            </p>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+            <div>
+              <h2 className="text-2xl font-bold font-display text-foreground">Dashboard</h2>
+              <p className="text-muted-foreground">
+                {readOnly ? 'View multimedia requests' : 'Track and manage multimedia requests'}
+              </p>
+            </div>
+            <RequestMascot
+              className="animate-fade-in"
+              svgClassName="w-16 sm:w-20"
+              bubbleSide="right"
+              message={mascotMessage}
+            />
           </div>
 
           {!hideNewRequestButton ? (
@@ -138,16 +163,19 @@ export function Dashboard({
           />
           <StatsCard
             title="Pending"
+            delayMs={100}
             value={stats.pending}
             icon={Clock}
           />
           <StatsCard
             title="In Progress"
+            delayMs={200}
             value={stats.inProgress}
             icon={Filter}
           />
           <StatsCard
             title="Completed"
+            delayMs={300}
             value={stats.completed}
             icon={CheckCircle}
           />

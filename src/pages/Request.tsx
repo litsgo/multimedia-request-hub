@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Menu, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
+import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
 import { RequestForm } from '@/components/RequestForm';
 import { RequesterSidebar } from '@/components/RequesterSidebar';
 import { Button } from '@/components/ui/button';
@@ -82,16 +83,17 @@ const RequestPage = () => {
                 <Menu className="h-4 w-4" />
                 My Requests
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogout}
-                disabled={loggingOut}
-                className="flex items-center gap-2"
-              >
-                <LogOut className="h-4 w-4" />
-                {loggingOut ? 'Logging out...' : 'Logout'}
-              </Button>
+              <ReqiLogoutDialog audience="requester" onConfirm={handleLogout}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={loggingOut}
+                  className="flex items-center gap-2"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {loggingOut ? 'Logging out...' : 'Logout'}
+                </Button>
+              </ReqiLogoutDialog>
             </div>
           </div>
 

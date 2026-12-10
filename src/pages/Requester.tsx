@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Menu, LogOut, Eye } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
+import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
 import { RequestForm } from '@/components/RequestForm';
 import { RequesterSidebar } from '@/components/RequesterSidebar';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { requiresGoogleRequesterProfile } from '@/lib/requester-profile';
 import { getDashboardRole } from '@/lib/dashboard-access';
+import { RequestMascot } from '@/components/RequestMascot';
 
 const RequesterPage = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -22,6 +24,7 @@ const RequesterPage = () => {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [canViewAllRequests, setCanViewAllRequests] = useState(false);
+  const [firstName, setFirstName] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -36,6 +39,8 @@ const RequesterPage = () => {
         }
 
         setCanViewAllRequests(getDashboardRole(user.email) === 'viewer-requester');
+        const fullName = user.user_metadata?.full_name;
+        setFirstName(typeof fullName === 'string' ? fullName.trim().split(/\s+/)[0] ?? '' : '');
         setCheckingAuth(false);
       } catch {
         toast.error('Unable to verify your account. Please sign in again.');
@@ -114,6 +119,14 @@ const RequesterPage = () => {
       <Header />
       <main className="container mx-auto px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl">
+          <div className="mb-6 flex flex-col gap-4 overflow-hidden rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:p-6 animate-fade-in">
+            <RequestMascot
+              svgClassName="w-20 sm:w-24"
+              bubbleSide="right"
+              message={`Welcome${firstName ? `, ${firstName}` : ''}! I'm Reqi. Need a poster, video, or post? Send me your request below!`}
+            />
+          </div>
+
           <div className="flex justify-between items-center mb-6">
             <h1 className="text-2xl font-bold">Requester Dashboard</h1>
             <div className="flex flex-wrap justify-end gap-2">
@@ -136,16 +149,17 @@ const RequesterPage = () => {
                 <Menu className="h-4 w-4" />
                 My Requests
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogout}
-                disabled={loggingOut}
-                className="flex items-center gap-2"
-              >
-                <LogOut className="h-4 w-4" />
-                {loggingOut ? 'Logging out...' : 'Logout'}
-              </Button>
+              <ReqiLogoutDialog audience="requester" onConfirm={handleLogout}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={loggingOut}
+                  className="flex items-center gap-2"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {loggingOut ? 'Logging out...' : 'Logout'}
+                </Button>
+              </ReqiLogoutDialog>
             </div>
           </div>
 

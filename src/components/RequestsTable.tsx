@@ -24,19 +24,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from './StatusBadge';
+import { ReqiDeliveryOverlay } from './ReqiDeliveryOverlay';
+import { ReqiTaskBriefing } from './ReqiTaskBriefing';
+import { ReqiConfirmDialog } from './ReqiConfirmDialog';
 import { TaskTypeBadge } from './TaskTypeBadge';
 import {
   MAX_REQUEST_OUTPUT_SIZE_BYTES,
@@ -45,7 +38,7 @@ import {
   useDeleteRequest,
 } from '@/hooks/useRequests';
 import type { RequestWithEmployee, TaskStatus } from '@/types';
-import { STATUS_LABELS } from '@/types';
+import { STATUS_LABELS, TASK_TYPE_LABELS } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 
@@ -63,6 +56,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
   const [deleteRequestId, setDeleteRequestId] = useState<string | null>(null);
   const [completionRequest, setCompletionRequest] = useState<RequestWithEmployee | null>(null);
   const [completionFile, setCompletionFile] = useState<File | null>(null);
+  const [delivered, setDelivered] = useState<{ recipientEmail: string; taskId: string } | null>(null);
 
   const handleStatusChange = async (requestId: string, newStatus: TaskStatus) => {
     const request = requests.find((r) => r.id === requestId);
@@ -95,6 +89,8 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
         file: completionFile,
       });
       toast.success(`Output sent to ${result.recipientEmail}.`);
+      setDelivered({ recipientEmail: result.recipientEmail, taskId: completionRequest.task_id });
+      window.setTimeout(() => setDelivered(null), 3200);
       setCompletionRequest(null);
       setCompletionFile(null);
     } catch (error) {
@@ -128,8 +124,11 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
       window.location.reload();
     } catch (error) {
       console.error(error);
+      toast.error(error instanceof Error ? error.message : 'Unable to delete this request.');
     }
   };
+
+  const requestToDelete = requests.find((request) => request.id === deleteRequestId) ?? null;
 
   if (isLoading) {
     return (
@@ -259,100 +258,89 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
         </TableBody>
       </Table>
       <Dialog open={!!selectedRequest} onOpenChange={() => setSelectedRequest(null)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-display">Task Details</DialogTitle>
+        <DialogContent className="flex max-h-[90vh] w-[95vw] max-w-3xl flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="shrink-0 border-b px-4 pb-3 pr-12 pt-5 sm:px-6">
+            <DialogTitle className="text-xl font-display sm:text-2xl">Task Details</DialogTitle>
             <DialogDescription>Request ID: {selectedRequest?.task_id}</DialogDescription>
           </DialogHeader>
           {selectedRequest && (
-            <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Requester Name</h3>
-                  <p className="text-lg font-medium">{selectedRequest.employee.full_name}</p>
+            <div key={selectedRequest.id} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6 reqi-reveal">
+              <ReqiTaskBriefing request={selectedRequest} />
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 reqi-reveal">
+                {[
+                  ['Requester Name', selectedRequest.employee.full_name],
+                  ['Employee ID', selectedRequest.employee.employee_id],
+                  ['Branch / Department', selectedRequest.employee.branch],
+                  ['Email', selectedRequest.employee.email || 'N/A'],
+                ].map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
+                    <dd className="mt-0.5 break-words text-base font-medium">{value}</dd>
+                  </div>
+                ))}
+                <div className="min-w-0">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Task Type</dt>
+                  <dd className="mt-1"><TaskTypeBadge type={selectedRequest.task_type} /></dd>
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Employee ID</h3>
-                  <p className="text-lg font-medium">{selectedRequest.employee.employee_id}</p>
+                <div className="min-w-0">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Status</dt>
+                  <dd className="mt-1"><StatusBadge status={selectedRequest.status} /></dd>
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Branch / Department</h3>
-                  <p className="text-lg font-medium">{selectedRequest.employee.branch}</p>
+                <div className="min-w-0">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Date Requested</dt>
+                  <dd className="mt-0.5 text-base font-medium">{format(new Date(selectedRequest.date_requested), 'PPP')}</dd>
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Email</h3>
-                  <p className="text-lg font-medium">{selectedRequest.employee.email || 'N/A'}</p>
+                <div className="min-w-0">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Completion Date</dt>
+                  <dd className="mt-0.5 text-base font-medium">{format(new Date(selectedRequest.target_completion_date), 'PPP')}</dd>
                 </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Task Type</h3>
-                  <TaskTypeBadge type={selectedRequest.task_type} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Status</h3>
-                  <StatusBadge status={selectedRequest.status} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Date Requested</h3>
-                  <p className="text-lg font-medium">{format(new Date(selectedRequest.date_requested), 'PPP')}</p>
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-1">Target Completion Date</h3>
-                  <p className="text-lg font-medium">{format(new Date(selectedRequest.target_completion_date), 'PPP')}</p>
-                </div>
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-muted-foreground mb-2">Task Description</h3>
-                <p className="text-base text-foreground whitespace-pre-wrap bg-secondary/50 p-4 rounded-md">{selectedRequest.task_description}</p>
+              </dl>
+              <div className="min-w-0">
+                <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Task Description</h3>
+                <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 text-sm text-foreground">{selectedRequest.task_description}</p>
               </div>
               {(selectedRequest.task_type === 'tarpaulin_design' || selectedRequest.task_type === 'poster_layout') && selectedRequest.dimension && (
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-2">Dimension</h3>
-                  <p className="text-base text-foreground bg-secondary/50 p-4 rounded-md">{selectedRequest.dimension}</p>
+                <div className="min-w-0">
+                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Dimension</h3>
+                  <p className="break-words rounded-md bg-muted/60 p-3 text-sm text-foreground">{selectedRequest.dimension}</p>
                 </div>
               )}
               {selectedRequest.notes && (
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-2">Notes</h3>
-                  <p className="text-base text-foreground whitespace-pre-wrap bg-secondary/50 p-4 rounded-md">{selectedRequest.notes}</p>
+                <div className="min-w-0">
+                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notes</h3>
+                  <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 text-sm text-foreground">{selectedRequest.notes}</p>
                 </div>
               )}
               {selectedRequest.task_type === 'social_media_content' && (
-                <div>
-                  <h3 className="text-sm font-semibold text-muted-foreground mb-2">Facebook Post Images</h3>
+                <div className="min-w-0">
+                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Facebook Post Images</h3>
                   {selectedRequest.facebook_post_image_url ? (
-                    <div>
-                      {(() => {
-                        let imageUrls: string[] = [];
-                        try {
-                          imageUrls = JSON.parse(selectedRequest.facebook_post_image_url);
-                        } catch {
-                          imageUrls = [selectedRequest.facebook_post_image_url];
-                        }
-                        return (
-                          <div className="flex flex-wrap gap-3">
-                            {imageUrls.map((url: string, index: number) => (
-                              <div key={index} className="space-y-2">
-                                <Button asChild variant="outline" size="sm">
-                                  <a
-                                    href={url}
-                                    download
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    Download Image {index + 1}
-                                  </a>
-                                </Button>
-                                <img
-                                  src={url}
-                                  alt={`Facebook post upload ${index + 1}`}
-                                  className="max-h-48 rounded-md border"
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        );
-                      })()}
-                    </div>
+                    (() => {
+                      let imageUrls: string[] = [];
+                      try {
+                        imageUrls = JSON.parse(selectedRequest.facebook_post_image_url);
+                      } catch {
+                        imageUrls = [selectedRequest.facebook_post_image_url];
+                      }
+                      return (
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                          {imageUrls.map((url: string, index: number) => (
+                            <div key={index} className="min-w-0 space-y-1.5">
+                              <img
+                                src={url}
+                                alt={`Facebook post upload ${index + 1}`}
+                                className="aspect-square w-full rounded-md border object-cover"
+                              />
+                              <Button asChild variant="outline" size="sm" className="w-full">
+                                <a href={url} download target="_blank" rel="noreferrer">
+                                  Download {index + 1}
+                                </a>
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()
                   ) : (
                     <p className="text-sm text-muted-foreground">No images uploaded.</p>
                   )}
@@ -417,25 +405,35 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!deleteRequestId} onOpenChange={() => setDeleteRequestId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete request?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this request? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {completeRequest.isPending ? (
+        <ReqiDeliveryOverlay
+          state="sending"
+          recipientEmail={completionRequest?.employee.email}
+          taskId={completionRequest?.task_id}
+        />
+      ) : delivered ? (
+        <ReqiDeliveryOverlay state="delivered" recipientEmail={delivered.recipientEmail} taskId={delivered.taskId} />
+      ) : null}
+
+      <ReqiConfirmDialog
+        open={!!deleteRequestId}
+        onOpenChange={(open) => {
+          if (!open && !deleteRequest.isPending) setDeleteRequestId(null);
+        }}
+        destructive
+        pending={deleteRequest.isPending}
+        bubble="Wait! Are you sure about this one?"
+        title={`Delete ${requestToDelete?.task_id ?? 'this request'}?`}
+        description={
+          requestToDelete
+            ? `Reqi will remove ${requestToDelete.employee.full_name}'s ${TASK_TYPE_LABELS[requestToDelete.task_type]?.toLowerCase() ?? 'request'} for good. This can't be undone.`
+            : "Reqi will remove this request for good. This can't be undone."
+        }
+        cancelLabel="Keep it"
+        confirmLabel="Yes, delete"
+        pendingLabel="Deleting..."
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
   );
 }
