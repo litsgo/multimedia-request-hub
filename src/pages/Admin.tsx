@@ -24,6 +24,8 @@ import { diagnoseLoginError, reqiLoginReaction, type LoginErrorDiagnosis } from 
 import { LoginFieldError } from '@/components/LoginFieldError';
 import { cn } from '@/lib/utils';
 import { RequestMascot } from '@/components/RequestMascot';
+import { MonthPicker } from '@/components/MonthPicker';
+import { countByMonth } from '@/lib/month-counts';
 import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
 
 // Reqi greets the admin as "Admin" and everyone else by first name.
@@ -78,6 +80,8 @@ const Admin = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(() => format(new Date(), 'yyyy-MM'));
   const [searchQuery, setSearchQuery] = useState('');
+
+  const monthCounts = useMemo(() => countByMonth(requests.map((request) => request.date_requested)), [requests]);
 
   const toExportRow = (request: RequestWithEmployee) => ({
     'Task ID': request.task_id,
@@ -244,13 +248,7 @@ const Admin = () => {
               <Label htmlFor="export-month" className="shrink-0">
                 Export month
               </Label>
-              <Input
-                id="export-month"
-                type="month"
-                value={selectedMonth}
-                onChange={(event) => setSelectedMonth(event.target.value)}
-                className="w-[180px]"
-              />
+              <MonthPicker id="export-month" value={selectedMonth} onChange={setSelectedMonth} counts={monthCounts} />
               {dashboardRole === 'admin' ? (
                 <Button asChild variant="outline" className="gap-2">
                   <Link to="/requester-accounts">Manage Requester Account</Link>

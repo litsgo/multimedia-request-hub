@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, isWithinInterval } from 'date-fns';
 import { FileText, Clock, CheckCircle, XCircle, Plus, Filter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -19,6 +18,9 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StatsCard } from './StatsCard';
+import { cn } from '@/lib/utils';
+import { MonthPicker } from './MonthPicker';
+import { countByMonth } from '@/lib/month-counts';
 import { RequestMascot } from './RequestMascot';
 import { RequestForm } from './RequestForm';
 import { RequestsTable } from './RequestsTable';
@@ -26,6 +28,13 @@ import { useRequests } from '@/hooks/useRequests';
 import type { RequestWithEmployee, TaskStatus } from '@/types';
 
 type ReportPeriod = 'all' | 'weekly' | 'monthly' | 'yearly';
+
+const PERIOD_TABS: { value: ReportPeriod; label: string }[] = [
+  { value: 'all', label: 'All Time' },
+  { value: 'weekly', label: 'This Week' },
+  { value: 'monthly', label: 'By Month' },
+  { value: 'yearly', label: 'This Year' },
+];
 type StatusFilter = 'all' | TaskStatus;
 
 interface DashboardProps {
@@ -92,6 +101,18 @@ export function Dashboard({
 
     return filtered;
   }, [requests, reportPeriod, statusFilter, selectedMonth]);
+
+  // Request counts per month for the month picker (all statuses, so the numbers stay stable).
+  const monthCounts = useMemo(() => countByMonth(requests.map((request) => request.date_requested)), [requests]);
+
+  const periodLabel =
+    reportPeriod === 'all'
+      ? 'from all time'
+      : reportPeriod === 'weekly'
+        ? 'from this week'
+        : reportPeriod === 'yearly'
+          ? `from ${format(new Date(), 'yyyy')}`
+          : `from ${format(new Date(`${selectedMonth}-01T00:00:00`), 'MMMM yyyy')}`;
 
   const stats = useMemo(() => {
     const total = filteredRequests.length;
@@ -184,29 +205,43 @@ export function Dashboard({
         {/* Filters and Table */}
         <div className="rounded-xl bg-card p-6 shadow-card">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
-            <h3 className="text-lg font-semibold font-display text-foreground">
-              All Requests
-            </h3>
+            <div>
+              <h3 className="text-lg font-semibold font-display text-foreground">
+                All Requests
+              </h3>
+              <p className="text-sm text-muted-foreground" aria-live="polite">
+                Showing <span className="font-semibold text-primary">{filteredRequests.length}</span>{' '}
+                request{filteredRequests.length === 1 ? '' : 's'} {periodLabel}
+              </p>
+            </div>
 
             <div className="flex flex-wrap gap-3 items-center">
-              <Select value={reportPeriod} onValueChange={(v) => setReportPeriod(v as ReportPeriod)}>
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder="Period" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Time</SelectItem>
-                  <SelectItem value="weekly">This Week</SelectItem>
-                  <SelectItem value="monthly">By Month</SelectItem>
-                  <SelectItem value="yearly">This Year</SelectItem>
-                </SelectContent>
-              </Select>
+              <div role="tablist" aria-label="Report period" className="inline-flex flex-wrap rounded-lg bg-muted p-1">
+                {PERIOD_TABS.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={reportPeriod === value}
+                    onClick={() => setReportPeriod(value)}
+                    className={cn(
+                      'rounded-md px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      reportPeriod === value
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'text-muted-foreground hover:bg-card hover:text-primary',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
 
               {reportPeriod === 'monthly' ? (
-                <Input
-                  type="month"
+                <MonthPicker
                   value={selectedMonth}
-                  onChange={(event) => setSelectedMonth(event.target.value)}
-                  className="w-[180px]"
+                  onChange={setSelectedMonth}
+                  counts={monthCounts}
+                  className="animate-fade-in"
                 />
               ) : null}
 
