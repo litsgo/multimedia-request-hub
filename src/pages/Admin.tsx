@@ -20,7 +20,9 @@ import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { getDashboardRole, type DashboardRole } from '@/lib/dashboard-access';
-import { describeLoginError } from '@/lib/login-errors';
+import { diagnoseLoginError, reqiLoginReaction, type LoginErrorDiagnosis } from '@/lib/login-errors';
+import { LoginFieldError } from '@/components/LoginFieldError';
+import { cn } from '@/lib/utils';
 import { RequestMascot } from '@/components/RequestMascot';
 import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
 
@@ -35,6 +37,8 @@ const Admin = () => {
   const [dashboardRole, setDashboardRole] = useState<Exclude<DashboardRole, 'requester'> | null>(null);
   const [hasCheckedSession, setHasCheckedSession] = useState(false);
   const [welcomeName, setWelcomeName] = useState('there');
+  // Last failed sign-in: which field is wrong, plus an id so each attempt replays the shake.
+  const [loginIssue, setLoginIssue] = useState<(LoginErrorDiagnosis & { attempt: number }) | null>(null);
   const navigate = useNavigate();
   const isAuthenticated = dashboardRole !== null;
 
@@ -186,6 +190,9 @@ const Admin = () => {
     XLSX.writeFile(workbook, `Multimedia Request Report Form-All-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
   };
 
+  const emailHasIssue = loginIssue?.field === 'email' || loginIssue?.field === 'both';
+  const passwordHasIssue = loginIssue?.field === 'password' || loginIssue?.field === 'both';
+
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
 
@@ -195,14 +202,12 @@ const Admin = () => {
         const role = getDashboardRole(data.user.email);
         if (role === 'requester') {
           const { error: signOutError } = await supabase.auth.signOut();
-          toast.error(
-            signOutError
-              ? `This account does not have dashboard access, and sign out failed: ${signOutError.message}`
-              : 'This account does not have dashboard access.',
-          );
+          setLoginIssue({ field: 'email', message: 'This account does not have dashboard access.', attempt: Date.now() });
+          if (signOutError) toast.error(`Sign out failed: ${signOutError.message}`);
           return;
         }
 
+        setLoginIssue(null);
         setDashboardRole(role);
         setWelcomeName(getWelcomeName(role, data.user.user_metadata?.full_name));
         setEmail('');
@@ -211,7 +216,12 @@ const Admin = () => {
         return;
       }
 
-      toast.error(error ? await describeLoginError(error, email) : 'Invalid email or password.');
+      const diagnosis: LoginErrorDiagnosis = error
+        ? await diagnoseLoginError(error, email)
+        : { message: 'Invalid email or password.', field: 'both' };
+      setLoginIssue({ ...diagnosis, attempt: Date.now() });
+      // Field errors are shown on the form by Reqi; the toast covers everything else.
+      if (diagnosis.field === null) toast.error(diagnosis.message);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to sign in.');
     }
@@ -277,8 +287,10 @@ const Admin = () => {
         ) : !isAuthenticated ? (
           <div className="mx-auto flex max-w-4xl flex-col items-center gap-4 md:flex-row md:justify-center md:gap-8">
             <RequestMascot
+              key={loginIssue?.attempt ?? 'welcome'}
               className="w-36 animate-fade-in md:w-52"
-              message="Hi, I'm Reqi! Welcome back. Sign in and let's get to work."
+              mood={loginIssue ? 'oops' : 'idle'}
+              message={loginIssue ? reqiLoginReaction(loginIssue) : "Hi, I'm Reqi! Welcome back. Sign in and let's get to work."}
             />
             <Card className="w-full max-w-md shadow-card overflow-hidden border-t-4 border-t-primary animate-fade-in">
               <CardHeader>
@@ -290,27 +302,44 @@ const Admin = () => {
               <CardContent>
                 <form className="space-y-4" onSubmit={handleLogin}>
                   <div className="space-y-2">
-                    <Label htmlFor="admin-email">Email</Label>
-                    <Input
-                      id="admin-email"
-                      type="email"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="multimediabugemco@gmail.com"
-                    />
+                    <Label htmlFor="admin-email" className={cn(emailHasIssue && 'text-destructive')}>Email</Label>
+                    <div key={`email-${emailHasIssue ? loginIssue?.attempt : 'ok'}`} className={cn(emailHasIssue && 'field-shake')}>
+                      <Input
+                        id="admin-email"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(event) => {
+                          setEmail(event.target.value);
+                          if (emailHasIssue) setLoginIssue(null);
+                        }}
+                        placeholder="multimediabugemco@gmail.com"
+                        aria-invalid={emailHasIssue}
+                        aria-describedby={loginIssue?.field === 'email' ? 'admin-email-error' : undefined}
+                        className={cn(emailHasIssue && 'border-destructive focus-visible:ring-destructive')}
+                      />
+                    </div>
+                    {loginIssue?.field === 'email' ? <LoginFieldError id="admin-email-error" message={loginIssue.message} /> : null}
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="admin-password">Password</Label>
-                    <div className="relative">
+                    <Label htmlFor="admin-password" className={cn(passwordHasIssue && 'text-destructive')}>Password</Label>
+                    <div
+                      key={`password-${passwordHasIssue ? loginIssue?.attempt : 'ok'}`}
+                      className={cn('relative', passwordHasIssue && 'field-shake')}
+                    >
                       <Input
                         id="admin-password"
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="current-password"
                         value={password}
-                        onChange={(event) => setPassword(event.target.value)}
+                        onChange={(event) => {
+                          setPassword(event.target.value);
+                          if (passwordHasIssue) setLoginIssue(null);
+                        }}
                         placeholder="Enter password"
-                        className="pr-10"
+                        aria-invalid={passwordHasIssue}
+                        aria-describedby={passwordHasIssue ? 'admin-password-error' : undefined}
+                        className={cn('pr-10', passwordHasIssue && 'border-destructive focus-visible:ring-destructive')}
                       />
                       <button
                         type="button"
@@ -321,6 +350,9 @@ const Admin = () => {
                         {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                       </button>
                     </div>
+                    {passwordHasIssue && loginIssue ? (
+                      <LoginFieldError id="admin-password-error" message={loginIssue.message} />
+                    ) : null}
                   </div>
                   <Button type="submit" className="w-full">
                     Log in

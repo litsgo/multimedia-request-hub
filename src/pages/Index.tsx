@@ -22,7 +22,16 @@ import {
 } from '@/lib/requester-profile';
 import { saveRequesterAccount, syncRequesterAccountFromUser } from '@/lib/requester-accounts';
 import { getDashboardRole, isRequesterRole } from '@/lib/dashboard-access';
-import { classifyLoginError, describeAuthLinkError, describeLoginError } from '@/lib/login-errors';
+import {
+  classifyLoginError,
+  describeAuthLinkError,
+  describeLoginError,
+  diagnoseLoginError,
+  reqiLoginReaction,
+  type LoginErrorDiagnosis,
+} from '@/lib/login-errors';
+import { LoginFieldError } from '@/components/LoginFieldError';
+import { cn } from '@/lib/utils';
 import { ToastAction } from '@/components/ui/toast';
 
 const BRANCHES = ['HO', 'MCBO', 'MBO', 'KBO', 'VBO', 'ABO', 'MFBO', 'KSBO', 'CAC', 'BLC'];
@@ -40,6 +49,8 @@ const Index = () => {
   const [loading, setLoading] = useState(false);
   const [requiresProfileCompletion, setRequiresProfileCompletion] = useState(false);
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
+  // Last failed sign-in: which field is wrong, plus an id so each attempt replays the shake.
+  const [loginIssue, setLoginIssue] = useState<(LoginErrorDiagnosis & { attempt: number }) | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -115,6 +126,9 @@ const Index = () => {
     };
   }, [navigate, toast]);
 
+  const emailHasIssue = loginIssue?.field === 'email' || loginIssue?.field === 'both';
+  const passwordHasIssue = loginIssue?.field === 'password' || loginIssue?.field === 'both';
+
   const handleResendConfirmation = async (resendEmail: string) => {
     const { error } = await supabase.auth.resend({
       type: 'signup',
@@ -145,18 +159,24 @@ const Index = () => {
       });
 
       if (error) {
-        toast({
-          title: 'Login Failed',
-          description: await describeLoginError(error, loginEmail),
-          variant: 'destructive',
-          action:
-            classifyLoginError(error) === 'email_not_confirmed' ? (
+        const diagnosis = await diagnoseLoginError(error, loginEmail);
+        setLoginIssue({ ...diagnosis, attempt: Date.now() });
+        const unconfirmed = classifyLoginError(error) === 'email_not_confirmed';
+        // Field errors are shown on the form by Reqi; the toast covers the rest (and the resend action).
+        if (diagnosis.field === null || unconfirmed) {
+          toast({
+            title: 'Login Failed',
+            description: diagnosis.message,
+            variant: 'destructive',
+            action: unconfirmed ? (
               <ToastAction altText="Resend confirmation email" onClick={() => void handleResendConfirmation(loginEmail)}>
                 Resend email
               </ToastAction>
             ) : undefined,
-        });
+          });
+        }
       } else {
+        setLoginIssue(null);
         const userRole = getDashboardRole(data.user?.email ?? loginEmail);
         if (isRequesterRole(userRole) && data.user) {
           await syncRequesterAccountFromUser(data.user);
@@ -464,8 +484,10 @@ const Index = () => {
           </div>
           <div className="flex flex-col items-center gap-4 md:flex-row md:items-center md:justify-center md:gap-8">
             <RequestMascot
+              key={loginIssue?.attempt ?? 'welcome'}
               className="w-36 shrink-0 animate-fade-in md:w-56 lg:w-64"
-              message="Hi, I'm Reqi! Sign in and tell me what you need."
+              mood={loginIssue ? 'oops' : 'idle'}
+              message={loginIssue ? reqiLoginReaction(loginIssue) : "Hi, I'm Reqi! Sign in and tell me what you need."}
             />
             <Card className="w-full max-w-md shadow-card overflow-hidden border-t-4 border-t-primary animate-fade-in">
             <CardHeader className="text-center">
@@ -479,6 +501,7 @@ const Index = () => {
                 value={authTab}
                 onValueChange={(value) => {
                   if (value === 'login' || value === 'signup') setAuthTab(value);
+                  setLoginIssue(null);
                 }}
                 className="w-full"
               >
@@ -489,27 +512,44 @@ const Index = () => {
                 <TabsContent value="login">
                   <form onSubmit={handleLogin} className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="login-email">Email</Label>
-                      <Input
-                        id="login-email"
-                        type="text"
-                        placeholder="Enter your email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                      />
+                      <Label htmlFor="login-email" className={cn(emailHasIssue && 'text-destructive')}>Email</Label>
+                      <div key={`email-${emailHasIssue ? loginIssue?.attempt : 'ok'}`} className={cn(emailHasIssue && 'field-shake')}>
+                        <Input
+                          id="login-email"
+                          type="text"
+                          placeholder="Enter your email"
+                          value={email}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (emailHasIssue) setLoginIssue(null);
+                          }}
+                          required
+                          aria-invalid={emailHasIssue}
+                          aria-describedby={loginIssue?.field === 'email' ? 'login-email-error' : undefined}
+                          className={cn(emailHasIssue && 'border-destructive focus-visible:ring-destructive')}
+                        />
+                      </div>
+                      {loginIssue?.field === 'email' ? <LoginFieldError id="login-email-error" message={loginIssue.message} /> : null}
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="login-password">Password</Label>
-                      <div className="relative">
+                      <Label htmlFor="login-password" className={cn(passwordHasIssue && 'text-destructive')}>Password</Label>
+                      <div
+                        key={`password-${passwordHasIssue ? loginIssue?.attempt : 'ok'}`}
+                        className={cn('relative', passwordHasIssue && 'field-shake')}
+                      >
                         <Input
                           id="login-password"
                           type={showPassword ? 'text' : 'password'}
                           placeholder="Enter your password"
                           value={password}
-                          onChange={(e) => setPassword(e.target.value)}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            if (passwordHasIssue) setLoginIssue(null);
+                          }}
                           required
-                          className="pr-10"
+                          aria-invalid={passwordHasIssue}
+                          aria-describedby={passwordHasIssue ? 'login-password-error' : undefined}
+                          className={cn('pr-10', passwordHasIssue && 'border-destructive focus-visible:ring-destructive')}
                         />
                         <button
                           type="button"
@@ -520,6 +560,9 @@ const Index = () => {
                           {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                         </button>
                       </div>
+                      {passwordHasIssue && loginIssue ? (
+                        <LoginFieldError id="login-password-error" message={loginIssue.message} />
+                      ) : null}
                     </div>
                     <Button type="submit" className="w-full" disabled={loading}>
                       {loading ? 'Signing in...' : 'Sign In'}

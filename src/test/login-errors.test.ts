@@ -1,5 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { classifyLoginError, describeAuthLinkError } from '@/lib/login-errors';
+import { classifyLoginError, describeAuthLinkError, diagnoseLoginError, reqiLoginReaction } from '@/lib/login-errors';
+
+describe('diagnoseLoginError', () => {
+  it('points at the email field when the email is not a valid address', async () => {
+    await expect(diagnoseLoginError({ message: 'Invalid login credentials' }, 'not-an-email')).resolves.toEqual({
+      message: 'Enter a valid email address.',
+      field: 'email',
+    });
+  });
+
+  it('points at the email field for an unconfirmed email', async () => {
+    const diagnosis = await diagnoseLoginError({ message: 'Email not confirmed' }, 'a@b.co');
+    expect(diagnosis.field).toBe('email');
+  });
+
+  it('does not blame a field for rate limits or unknown errors', async () => {
+    expect((await diagnoseLoginError({ message: 'Too many requests' }, 'a@b.co')).field).toBeNull();
+    expect((await diagnoseLoginError({ message: 'Failed to fetch' }, 'a@b.co')).field).toBeNull();
+  });
+});
+
+describe('reqiLoginReaction', () => {
+  it('names the field Reqi is pointing at', () => {
+    expect(reqiLoginReaction({ message: 'Password is incorrect.', field: 'password' })).toMatch(/password/i);
+    expect(reqiLoginReaction({ message: 'No account found.', field: 'email' })).toMatch(/email/i);
+    expect(reqiLoginReaction({ message: 'Email or password is incorrect.', field: 'both' })).toMatch(/email or password/i);
+  });
+
+  it('sends requester accounts to the main sign-in page', () => {
+    expect(
+      reqiLoginReaction({ message: 'This account does not have dashboard access.', field: 'email' }),
+    ).toMatch(/main sign-in page/);
+  });
+});
 
 describe('describeAuthLinkError', () => {
   it('explains an expired or already used confirmation link', () => {

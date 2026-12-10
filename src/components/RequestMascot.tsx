@@ -7,8 +7,8 @@ interface RequestMascotProps {
   message?: string;
   /** "top" for large placements (login), "right" for compact banners. */
   bubbleSide?: 'top' | 'right';
-  /** idle: gentle bob; working: busy writing; celebrate: jumping with both arms going. */
-  mood?: 'idle' | 'working' | 'celebrate';
+  /** idle: gentle bob; working: busy writing; celebrate: jumping with both arms going; oops: head shake. */
+  mood?: 'idle' | 'working' | 'celebrate' | 'oops';
   /** Hide the speech bubble (e.g. when the surrounding UI already shows the message). */
   hideBubble?: boolean;
 }

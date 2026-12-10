@@ -47,20 +47,60 @@ export function describeAuthLinkError(location: { hash: string; search: string }
   return params.get('error_description') ?? 'This email link could not be used. Please try again.';
 }
 
-export async function describeLoginError(error: { message: string; code?: string }, email: string): Promise<string> {
+export type LoginErrorField = 'email' | 'password' | 'both' | null;
+
+export interface LoginErrorDiagnosis {
+  message: string;
+  /** Which login field is wrong, so the form (and Reqi) can point at it. */
+  field: LoginErrorField;
+}
+
+export async function diagnoseLoginError(
+  error: { message: string; code?: string },
+  email: string,
+): Promise<LoginErrorDiagnosis> {
   switch (classifyLoginError(error)) {
     case 'invalid_credentials': {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return 'Enter a valid email address.';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return { message: 'Enter a valid email address.', field: 'email' };
       const registered = await isRegisteredEmail(email);
-      if (registered === true) return 'Password is incorrect.';
-      if (registered === false) return 'No account found with this email address. Check the email or sign up.';
-      return 'Email or password is incorrect.';
+      if (registered === true) return { message: 'Password is incorrect.', field: 'password' };
+      if (registered === false) {
+        return { message: 'No account found with this email address. Check the email or sign up.', field: 'email' };
+      }
+      return { message: 'Email or password is incorrect.', field: 'both' };
     }
     case 'email_not_confirmed':
-      return 'Your email is not confirmed yet. Open the confirmation email we sent you, then sign in.';
+      return {
+        message: 'Your email is not confirmed yet. Open the confirmation email we sent you, then sign in.',
+        field: 'email',
+      };
     case 'rate_limited':
-      return 'Too many sign-in attempts. Please wait a few minutes and try again.';
+      return { message: 'Too many sign-in attempts. Please wait a few minutes and try again.', field: null };
     default:
-      return error.message;
+      return { message: error.message, field: null };
+  }
+}
+
+export async function describeLoginError(error: { message: string; code?: string }, email: string): Promise<string> {
+  return (await diagnoseLoginError(error, email)).message;
+}
+
+// What Reqi says when sign-in fails, pointing at the field that needs fixing.
+export function reqiLoginReaction(diagnosis: LoginErrorDiagnosis): string {
+  switch (diagnosis.field) {
+    case 'password':
+      return "Oops! That password isn't right. Try again?";
+    case 'email':
+      if (diagnosis.message.startsWith('Your email is not confirmed')) {
+        return 'Almost there! Confirm your email first, then sign in.';
+      }
+      if (diagnosis.message.includes('dashboard access')) {
+        return 'That account is for requesters. Please use the main sign-in page!';
+      }
+      return "Hmm, I can't find that email. Double-check it?";
+    case 'both':
+      return "Something's off with the email or password. Check both?";
+    default:
+      return "Uh oh! I couldn't sign you in. Let's try again in a moment.";
   }
 }
