@@ -31,6 +31,22 @@ async function isRegisteredEmail(email: string): Promise<boolean | null> {
   return data.length > 0;
 }
 
+// Supabase sends people back from a failed email link with the error in the URL,
+// e.g. "#error=access_denied&error_code=otp_expired&error_description=...".
+export function describeAuthLinkError(location: { hash: string; search: string }): string | null {
+  const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+  new URLSearchParams(location.search).forEach((value, key) => {
+    if (!params.has(key)) params.set(key, value);
+  });
+
+  const errorCode = params.get('error_code');
+  if (!errorCode && !params.get('error')) return null;
+  if (errorCode === 'otp_expired') {
+    return 'This confirmation link has expired or was already used. Sign in below to get a new confirmation email.';
+  }
+  return params.get('error_description') ?? 'This email link could not be used. Please try again.';
+}
+
 export async function describeLoginError(error: { message: string; code?: string }, email: string): Promise<string> {
   switch (classifyLoginError(error)) {
     case 'invalid_credentials': {

@@ -19,7 +19,8 @@ import {
 } from '@/lib/requester-profile';
 import { saveRequesterAccount, syncRequesterAccountFromUser } from '@/lib/requester-accounts';
 import { getDashboardRole, isRequesterRole } from '@/lib/dashboard-access';
-import { describeLoginError } from '@/lib/login-errors';
+import { classifyLoginError, describeAuthLinkError, describeLoginError } from '@/lib/login-errors';
+import { ToastAction } from '@/components/ui/toast';
 
 const BRANCHES = ['HO', 'MCBO', 'MBO', 'KBO', 'VBO', 'ABO', 'MFBO', 'KSBO', 'CAC', 'BLC'];
 
@@ -43,6 +44,12 @@ const Index = () => {
     let active = true;
 
     const handleAuthRedirect = async () => {
+      const linkError = describeAuthLinkError(window.location);
+      if (linkError) {
+        toast({ title: 'Email link problem', description: linkError, variant: 'destructive' });
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!active) return;
       if (!session?.user) return;
@@ -94,6 +101,22 @@ const Index = () => {
     };
   }, [navigate, toast]);
 
+  const handleResendConfirmation = async (resendEmail: string) => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: resendEmail,
+      options: { emailRedirectTo: window.location.origin },
+    });
+    toast(
+      error
+        ? { title: 'Could not resend the email', description: await describeLoginError(error, resendEmail), variant: 'destructive' }
+        : {
+            title: 'Confirmation email sent',
+            description: `Open the newest email sent to ${resendEmail} and click its link. Older links no longer work.`,
+          },
+    );
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -112,6 +135,12 @@ const Index = () => {
           title: 'Login Failed',
           description: await describeLoginError(error, loginEmail),
           variant: 'destructive',
+          action:
+            classifyLoginError(error) === 'email_not_confirmed' ? (
+              <ToastAction altText="Resend confirmation email" onClick={() => void handleResendConfirmation(loginEmail)}>
+                Resend email
+              </ToastAction>
+            ) : undefined,
         });
       } else {
         const userRole = getDashboardRole(data.user?.email ?? loginEmail);
@@ -192,6 +221,7 @@ const Index = () => {
         email,
         password,
         options: {
+          emailRedirectTo: window.location.origin,
           data: {
             employee_id: employeeId.trim(),
             full_name: fullName.trim(),

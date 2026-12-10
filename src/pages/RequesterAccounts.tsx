@@ -214,7 +214,12 @@ const RequesterAccountsPage = () => {
         throw new Error('Sign in with the admin Supabase account before changing requester passwords.');
       }
 
-      const { data, error } = await supabase.functions.invoke<{ success: boolean }>(
+      const { data, error } = await supabase.functions.invoke<{
+        success: boolean;
+        emailSent?: boolean;
+        emailError?: string;
+        recipientEmail?: string;
+      }>(
         'set-requester-password',
         {
           body: {
@@ -240,7 +245,14 @@ const RequesterAccountsPage = () => {
       }
 
       if (!data?.success) throw new Error('The temporary password could not be set.');
-      toast.success('Temporary password updated. Share it securely with the requester.');
+      if (data.emailSent) {
+        toast.success(`Temporary password set and emailed to ${data.recipientEmail ?? passwordEmployee.email}.`);
+      } else {
+        toast.warning(
+          `Temporary password set, but the email was not sent${data.emailError ? ` (${data.emailError})` : ''}. Share the password with the requester securely.`,
+          { duration: 10000 },
+        );
+      }
       closePasswordDialog();
     } catch (error) {
       console.error('Requester password update failed:', error);
@@ -440,7 +452,7 @@ const RequesterAccountsPage = () => {
             <DialogHeader>
               <DialogTitle>Set a temporary password</DialogTitle>
               <DialogDescription>
-                Set a new password for {passwordEmployee?.full_name ?? 'this requester'}. Existing passwords cannot be viewed. Share the temporary password securely; the requester can change it from their profile.
+                Set a new password for {passwordEmployee?.full_name ?? 'this requester'}. Existing passwords cannot be viewed. The temporary password will be emailed to {passwordEmployee?.email ?? 'the requester\'s registered email'}; they can change it from their profile.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSetTemporaryPassword} className="space-y-4">

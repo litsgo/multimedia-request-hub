@@ -4,6 +4,7 @@ import {
   DuplicateRequesterAuthUserError,
   findRequesterAuthUserId,
 } from '../_shared/requester-auth.ts';
+import { escapeHtml, renderSystemEmail, sendSystemEmail } from '../_shared/system-email.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -74,7 +75,7 @@ Deno.serve(async (request) => {
   });
   const { data: employee, error: employeeError } = await serviceClient
     .from('employees')
-    .select('employee_id, email')
+    .select('employee_id, email, full_name')
     .eq('id', employeeId)
     .maybeSingle();
 
@@ -123,5 +124,56 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Unable to update the requester password.' }, 500);
   }
 
-  return jsonResponse({ success: true });
+  // The password is already set; a failed email is reported so the admin can share it another way.
+  const recipientEmail = employee.email?.trim();
+  if (!recipientEmail) {
+    return jsonResponse({ success: true, emailSent: false, emailError: 'The requester has no registered email address.' });
+  }
+
+  const signInUrl = Deno.env.get('SITE_URL') ?? request.headers.get('Origin') ?? '';
+  const requesterName = employee.full_name?.trim() || null;
+  const safePassword = escapeHtml(temporaryPassword);
+  const html = renderSystemEmail({
+    title: 'Your temporary Multimedia Request Hub password',
+    greetingName: requesterName,
+    bodyHtml: [
+      'An administrator has set a temporary password for your Multimedia Request Hub requester account.',
+      `Email: <strong>${escapeHtml(recipientEmail)}</strong><br>Employee ID: <strong>${escapeHtml(employee.employee_id)}</strong>`,
+      `Temporary password:<br><span style="display:inline-block;margin-top:8px;padding:10px 16px;font-family:Consolas,Menlo,monospace;font-size:18px;letter-spacing:1px;background-color:#fff8cc;border:1px dashed #ffd800;border-radius:6px;color:#10261a;">${safePassword}</span>`,
+      'Sign in with this password, then change it right away from your Requester Dashboard.',
+    ],
+    button: signInUrl ? { label: 'Sign in now', url: signInUrl } : undefined,
+    closingHtml: "If you didn't ask for a new password, contact the multimedia admin immediately.",
+  });
+  const text = [
+    `Hello${requesterName ? ` ${requesterName}` : ''},`,
+    '',
+    'An administrator has set a temporary password for your Multimedia Request Hub requester account.',
+    `Email: ${recipientEmail}`,
+    `Employee ID: ${employee.employee_id}`,
+    `Temporary password: ${temporaryPassword}`,
+    '',
+    'Sign in with this password, then change it right away from your Requester Dashboard.',
+    ...(signInUrl ? [`Sign in: ${signInUrl}`] : []),
+    '',
+    "If you didn't ask for a new password, contact the multimedia admin immediately.",
+  ].join('\n');
+
+  try {
+    await sendSystemEmail({
+      to: recipientEmail,
+      subject: 'Your temporary Multimedia Request Hub password',
+      text,
+      html,
+    });
+  } catch (error) {
+    console.error('Temporary password set, but the email could not be sent:', error instanceof Error ? error.message : error);
+    return jsonResponse({
+      success: true,
+      emailSent: false,
+      emailError: error instanceof Error ? error.message : 'The email could not be sent.',
+    });
+  }
+
+  return jsonResponse({ success: true, emailSent: true, recipientEmail });
 });

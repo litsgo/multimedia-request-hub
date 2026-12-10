@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { classifyLoginError } from '@/lib/login-errors';
+import { classifyLoginError, describeAuthLinkError } from '@/lib/login-errors';
+
+describe('describeAuthLinkError', () => {
+  it('explains an expired or already used confirmation link', () => {
+    expect(
+      describeAuthLinkError({
+        hash: '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
+        search: '',
+      }),
+    ).toMatch(/expired or was already used/);
+  });
+
+  it('falls back to the description for other link errors, including query-string errors', () => {
+    expect(
+      describeAuthLinkError({ hash: '', search: '?error=server_error&error_description=Something+broke' }),
+    ).toBe('Something broke');
+  });
+
+  it('ignores normal page loads and successful sign-in links', () => {
+    expect(describeAuthLinkError({ hash: '', search: '' })).toBeNull();
+    expect(describeAuthLinkError({ hash: '#access_token=abc&type=signup', search: '' })).toBeNull();
+  });
+});
 
 describe('classifyLoginError', () => {
   it('recognizes wrong email or password', () => {
