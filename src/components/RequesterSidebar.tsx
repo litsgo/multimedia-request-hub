@@ -263,6 +263,11 @@ export function RequesterSidebar({ isOpen, onClose }: RequesterSidebarProps) {
                       <div className="text-xs text-muted-foreground">
                         Due: {format(new Date(request.target_completion_date), 'MMM dd, yyyy')}
                       </div>
+                      {request.completed_at ? (
+                        <div className="text-xs font-medium text-status-completed">
+                          Completed: {format(new Date(request.completed_at), 'MMM dd, yyyy h:mm a')}
+                        </div>
+                      ) : null}
                       {request.task_id && (
                         <div className="text-xs text-muted-foreground mt-1">
                           ID: {request.task_id}

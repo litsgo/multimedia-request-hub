@@ -29,6 +29,7 @@ import { DeletionLogDialog } from '@/components/DeletionLogDialog';
 import { usePendingPasswordChangeRequests } from '@/hooks/usePasswordChangeRequests';
 import { MonthPicker } from '@/components/MonthPicker';
 import { countByMonth } from '@/lib/month-counts';
+import { getCompletionTiming } from '@/lib/completion';
 import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
 
 // Reqi greets the admin as "Admin" and everyone else by first name.
@@ -98,6 +99,10 @@ const Admin = () => {
     'Date Requested': format(new Date(request.date_requested), 'yyyy-MM-dd'),
     Deadline: format(new Date(request.target_completion_date), 'yyyy-MM-dd'),
     Status: STATUS_LABELS[request.status as TaskStatus],
+    // Completion is recorded when the output is delivered with the Complete button.
+    'Date Completed': request.completed_at ? format(new Date(request.completed_at), 'yyyy-MM-dd') : '',
+    'Time Completed': request.completed_at ? format(new Date(request.completed_at), 'hh:mm a') : '',
+    'Completed On Time': getCompletionTiming(request.completed_at, request.target_completion_date)?.label ?? '',
     Notes: request.notes ?? '',
   });
 
@@ -190,7 +195,7 @@ const Admin = () => {
 
     requestsByMonth.forEach((monthRequests, monthKey) => {
       const sheet = XLSX.utils.json_to_sheet(monthRequests.map(toExportRow));
-      sheet['!cols'] = [14, 26, 13, 24, 30, 22, 50, 15, 12, 12, 40].map((wch) => ({ wch }));
+      sheet['!cols'] = [14, 26, 13, 24, 30, 22, 50, 15, 12, 12, 15, 14, 18, 40].map((wch) => ({ wch }));
       if (sheet['!ref']) sheet['!autofilter'] = { ref: sheet['!ref'] };
       XLSX.utils.book_append_sheet(workbook, sheet, format(new Date(`${monthKey}-01T00:00:00`), 'MMMM yyyy'));
     });

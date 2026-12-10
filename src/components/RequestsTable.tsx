@@ -39,6 +39,8 @@ import {
 } from '@/hooks/useRequests';
 import type { RequestWithEmployee, TaskStatus } from '@/types';
 import { STATUS_LABELS, TASK_TYPE_LABELS } from '@/types';
+import { getCompletionTiming } from '@/lib/completion';
+import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 
@@ -46,6 +48,25 @@ interface RequestsTableProps {
   requests: RequestWithEmployee[];
   isLoading?: boolean;
   readOnly?: boolean;
+}
+
+// Completion date and time for the table, with an on-time / late label against the deadline.
+function CompletedAtCell({ completedAt, deadline, status }: { completedAt: string | null; deadline: string; status: string }) {
+  if (!completedAt) {
+    return <span className="text-muted-foreground">{status === 'completed' ? 'Not recorded' : '—'}</span>;
+  }
+  const timing = getCompletionTiming(completedAt, deadline);
+  return (
+    <div>
+      <p className="font-medium text-foreground">{format(new Date(completedAt), 'MMM d, yyyy')}</p>
+      <p className="text-xs text-muted-foreground">{format(new Date(completedAt), 'h:mm a')}</p>
+      {timing ? (
+        <p className={cn('text-[11px] font-semibold', timing.onTime ? 'text-status-completed' : 'text-status-cancelled')}>
+          {timing.label}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function RequestsTable({ requests, isLoading, readOnly = false }: RequestsTableProps) {
@@ -177,6 +198,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
             <TableHead className="font-semibold">Description</TableHead>
             <TableHead className="font-semibold">Date Requested</TableHead>
             <TableHead className="font-semibold">Deadline</TableHead>
+            <TableHead className="font-semibold">Date Completed</TableHead>
             <TableHead className="font-semibold">Status</TableHead>
             <TableHead className="font-semibold">Action</TableHead>
           </TableRow>
@@ -206,6 +228,9 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">
                 {format(new Date(request.target_completion_date), 'MMM d, yyyy')}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-sm">
+                <CompletedAtCell completedAt={request.completed_at} deadline={request.target_completion_date} status={request.status} />
               </TableCell>
               <TableCell>
                 {readOnly ? (
@@ -293,6 +318,33 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
                 <div className="min-w-0">
                   <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target Completion Date</dt>
                   <dd className="mt-0.5 text-base font-medium">{format(new Date(selectedRequest.target_completion_date), 'PPP')}</dd>
+                </div>
+                <div className="min-w-0 sm:col-span-2">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Date Completed</dt>
+                  <dd className="mt-0.5 text-base font-medium">
+                    {selectedRequest.completed_at ? (
+                      <>
+                        {format(new Date(selectedRequest.completed_at), "PPP 'at' h:mm a")}
+                        {(() => {
+                          const timing = getCompletionTiming(selectedRequest.completed_at, selectedRequest.target_completion_date);
+                          return timing ? (
+                            <span
+                              className={cn(
+                                'ml-2 rounded-full px-2 py-0.5 text-xs font-semibold',
+                                timing.onTime ? 'bg-status-completed-bg text-status-completed' : 'bg-status-cancelled-bg text-status-cancelled',
+                              )}
+                            >
+                              {timing.label}
+                            </span>
+                          ) : null;
+                        })()}
+                      </>
+                    ) : selectedRequest.status === 'completed' ? (
+                      <span className="text-muted-foreground">Completed (time not recorded)</span>
+                    ) : (
+                      <span className="text-muted-foreground">Not completed yet</span>
+                    )}
+                  </dd>
                 </div>
               </dl>
               <div className="min-w-0">
