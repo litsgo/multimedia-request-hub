@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { escapeHtml, renderSystemEmail, sendSystemEmail } from '../_shared/system-email.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,19 +17,6 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => {
-    const entities: Record<string, string> = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    };
-    return entities[character];
-  });
-}
-
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -40,12 +28,13 @@ Deno.serve(async (request) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  const resendApiKey = Deno.env.get('RESEND_API_KEY');
-  const emailFrom = Deno.env.get('OUTPUT_EMAIL_FROM');
   const adminEmail = (Deno.env.get('ADMIN_EMAIL') ?? 'multimediabugemco@gmail.com').toLowerCase();
 
-  if (!supabaseUrl || !anonKey || !serviceRoleKey || !resendApiKey || !emailFrom) {
-    return jsonResponse({ error: 'Output email service is not configured.' }, 500);
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return jsonResponse({ error: 'Request completion is not configured.' }, 500);
+  }
+  if (!Deno.env.get('SMTP_USERNAME') || !Deno.env.get('SMTP_PASSWORD')) {
+    return jsonResponse({ error: 'Output email is not configured. Set the SMTP_USERNAME and SMTP_PASSWORD secrets.' }, 500);
   }
 
   const authorization = request.headers.get('Authorization');
@@ -136,10 +125,6 @@ Deno.serve(async (request) => {
   const taskId = requestRecord.task_id;
   const requesterName = requestRecord.employee?.full_name ?? 'Requester';
   const subject = `Completed multimedia request ${taskId}`;
-  const safeName = escapeHtml(requesterName);
-  const safeTaskId = escapeHtml(taskId);
-  const safeOutputName = escapeHtml(outputName);
-  const safeDownloadUrl = escapeHtml(downloadUrl);
   const emailText = [
     `Hello ${requesterName},`,
     '',
@@ -147,42 +132,25 @@ Deno.serve(async (request) => {
     `Output: ${outputName}`,
     `Download it within 30 days: ${downloadUrl}`,
   ].join('\n');
-  const emailHtml = `
-    <p>Hello ${safeName},</p>
-    <p>Your multimedia request <strong>${safeTaskId}</strong> has been completed.</p>
-    <p>Output: ${safeOutputName}</p>
-    <p><a href="${safeDownloadUrl}">Download your output</a></p>
-    <p>This private link expires in 30 days.</p>
-  `;
+  const emailHtml = renderSystemEmail({
+    title: subject,
+    greetingName: requesterName,
+    bodyHtml: [
+      `Your multimedia request <strong>${escapeHtml(taskId)}</strong> has been completed.`,
+      `Output: <strong>${escapeHtml(outputName)}</strong>`,
+    ],
+    button: { label: 'Download your output', url: downloadUrl },
+    closingHtml: 'This private download link expires in 30 days. Save the file to keep a copy.',
+  });
 
-  let resendResponse: Response;
   try {
-    resendResponse = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: emailFrom,
-        to: [recipientEmail],
-        subject,
-        text: emailText,
-        html: emailHtml,
-      }),
-    });
+    await sendSystemEmail({ to: recipientEmail, subject, text: emailText, html: emailHtml });
   } catch (error) {
-    console.error('Unable to confirm delivery status from Resend:', error);
-    return jsonResponse({
-      error: error instanceof Error ? error.message : 'Unable to contact the email provider.',
-    }, 502);
-  }
-
-  if (!resendResponse.ok) {
-    const providerError = await resendResponse.text();
     await removeOutput();
-    console.error('Resend rejected output email:', providerError);
-    return jsonResponse({ error: 'The output email could not be sent.' }, 502);
+    console.error('Output email could not be sent:', error instanceof Error ? error.message : error);
+    return jsonResponse({
+      error: `The output email could not be sent${error instanceof Error ? ` (${error.message})` : ''}.`,
+    }, 502);
   }
 
   const { data: updatedRequest, error: updateError } = await serviceClient

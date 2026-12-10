@@ -113,6 +113,11 @@ export async function sendSystemEmail(message: { to: string; subject: string; te
       html: message.html,
     });
   } finally {
-    await client.close();
+    // A failure while closing must not turn an already-sent email into an error.
+    try {
+      await client.close();
+    } catch (error) {
+      console.error('SMTP connection did not close cleanly:', error);
+    }
   }
 }

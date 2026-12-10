@@ -5,6 +5,13 @@ import { ADMIN_EMAIL } from '@/lib/dashboard-access';
 
 export const MAX_REQUEST_OUTPUT_SIZE_BYTES = 50 * 1024 * 1024;
 
+// crypto.randomUUID only exists on HTTPS/localhost pages; getRandomValues works everywhere,
+// e.g. when the site is opened over plain http on the local network.
+export function randomId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export function useRequests() {
   return useQuery({
     queryKey: ['requests'],
@@ -101,7 +108,7 @@ export function useCompleteRequest() {
       }
 
       const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'output';
-      const outputPath = `${requestId}/${crypto.randomUUID()}-${safeFileName}`;
+      const outputPath = `${requestId}/${randomId()}-${safeFileName}`;
       const { error: uploadError } = await supabase.storage
         .from('request-outputs')
         .upload(outputPath, file, {

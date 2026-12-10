@@ -64,12 +64,12 @@ This project is built with:
 
 Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
 
-## Emailing completed request outputs
+## System emails (completed outputs and temporary passwords)
 
-The completion email function uses Resend and a private Supabase Storage bucket. Verify the sender address or domain with Resend, then configure the Supabase project secrets `RESEND_API_KEY`, `OUTPUT_EMAIL_FROM`, and `ADMIN_EMAIL` (`multimediabugemco@gmail.com` by default). Keep `ADMIN_EMAIL` aligned with `VITE_ADMIN_EMAIL` and the admin email in the storage upload policy. Apply the database migrations and deploy `complete-request-with-output` only after confirming the Supabase CLI is linked to the intended project:
+The `complete-request-with-output` and `set-requester-password` functions send email from the system Gmail account over SMTP (`supabase/functions/_shared/system-email.ts`), using a private Supabase Storage bucket for outputs. Create a Google App Password for `multimediabugemco@gmail.com` (2-Step Verification must be on), then set the secrets below. `SITE_URL` is the live site address used for the "Sign in now" link. Keep `ADMIN_EMAIL` aligned with `VITE_ADMIN_EMAIL` and the admin email in the storage upload policy. Apply the database migrations and deploy the functions only after confirming the Supabase CLI is linked to the intended project:
 
 ```sh
-supabase secrets set RESEND_API_KEY="your-resend-api-key" OUTPUT_EMAIL_FROM="Multimedia Requests <verified-sender@example.com>" ADMIN_EMAIL=multimediabugemco@gmail.com
+supabase secrets set SMTP_USERNAME=multimediabugemco@gmail.com SMTP_PASSWORD="your-16-letter-app-password" SITE_URL="https://your-live-site" ADMIN_EMAIL=multimediabugemco@gmail.com
 supabase db push
 supabase functions deploy complete-request-with-output
 supabase functions deploy delete-requester-account
