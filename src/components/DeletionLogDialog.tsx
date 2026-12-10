@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
-import { History, Search } from 'lucide-react';
+import { Download, History, Search } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useDeletionLogs, type RequestDeletionLog } from '@/hooks/useDeletionLogs';
+import { supabase } from '@/integrations/supabase/client';
+import { ADMIN_EMAIL } from '@/lib/dashboard-access';
 import { cn } from '@/lib/utils';
 import { STATUS_LABELS, TASK_TYPE_LABELS, type TaskStatus, type TaskType } from '@/types';
 import { RequestMascot } from './RequestMascot';
@@ -22,6 +26,27 @@ function matches(log: RequestDeletionLog, query: string): boolean {
     .some((value) => value?.toLowerCase().includes(query));
 }
 
+function formatDate(value: string | null, pattern: string): string {
+  return value ? format(new Date(value), pattern) : '';
+}
+
+function toExportRow(log: RequestDeletionLog) {
+  return {
+    'Deleted At': formatDate(log.deleted_at, 'yyyy-MM-dd HH:mm'),
+    'Task ID': log.task_id ?? '',
+    'Task Type': (log.task_type && TASK_TYPE_LABELS[log.task_type as TaskType]) || log.task_type || '',
+    Description: log.task_description ?? '',
+    'Status When Deleted': (log.status_at_deletion && STATUS_LABELS[log.status_at_deletion as TaskStatus]) || log.status_at_deletion || '',
+    'Date Requested': formatDate(log.date_requested, 'yyyy-MM-dd'),
+    'Due Date': formatDate(log.target_completion_date, 'yyyy-MM-dd'),
+    'Requester Name': log.requester_name ?? '',
+    'Employee ID': log.requester_employee_id ?? '',
+    'Requester Email': log.requester_email ?? '',
+    'Deleted By': (DELETED_BY[log.deleted_by_role] ?? DELETED_BY.other).label,
+    'Deleted By Email': log.deleted_by_email ?? '',
+  };
+}
+
 // Admin-only history of deleted requests (written by a database trigger on every delete).
 export function DeletionLogDialog() {
   const [open, setOpen] = useState(false);
@@ -32,6 +57,35 @@ export function DeletionLogDialog() {
     const query = search.trim().toLowerCase();
     return query ? logs.filter((log) => matches(log, query)) : logs;
   }, [logs, search]);
+
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  // Downloads exactly the rows on screen (all of them, or the search results) as Excel.
+  // The database only returns log rows to the admin; this re-checks the signed-in account too.
+  const handleDownload = async () => {
+    setIsDownloading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.email?.trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        toast.error('Only the admin can download the deletion log.');
+        return;
+      }
+      if (filteredLogs.length === 0) {
+        toast.warning('There is nothing in the deletion log to download.');
+        return;
+      }
+
+      const sheet = XLSX.utils.json_to_sheet(filteredLogs.map(toExportRow));
+      sheet['!cols'] = [17, 16, 20, 50, 18, 14, 12, 24, 13, 30, 16, 30].map((wch) => ({ wch }));
+      if (sheet['!ref']) sheet['!autofilter'] = { ref: sheet['!ref'] };
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, sheet, 'Deletion Log');
+      XLSX.writeFile(workbook, `Deletion Log-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+      toast.success(`Downloaded ${filteredLogs.length} deletion log entr${filteredLogs.length === 1 ? 'y' : 'ies'}.`);
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   const byRequesters = logs.filter((log) => log.deleted_by_role === 'requester').length;
   const reqiMessage = isLoading
@@ -70,14 +124,28 @@ export function DeletionLogDialog() {
             </div>
 
             {logs.length > 0 ? (
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search by task ID, requester, email, or description..."
-                  className="pl-9"
-                />
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search by task ID, requester, email, or description..."
+                    className="pl-9"
+                  />
+                </div>
+                <Button
+                  onClick={() => void handleDownload()}
+                  disabled={isDownloading || filteredLogs.length === 0}
+                  className="action-btn shrink-0 gap-2 bg-accent text-accent-foreground hover:bg-accent/90"
+                >
+                  <Download className="h-4 w-4" />
+                  {isDownloading
+                    ? 'Preparing...'
+                    : search.trim()
+                      ? `Download ${filteredLogs.length} result${filteredLogs.length === 1 ? '' : 's'}`
+                      : 'Download Excel'}
+                </Button>
               </div>
             ) : null}
 
