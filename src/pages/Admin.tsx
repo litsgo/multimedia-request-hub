@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { ADMIN_EMAIL, getDashboardRole, type DashboardRole } from '@/lib/dashboard-access';
+import { describeLoginError } from '@/lib/login-errors';
 
 const Admin = () => {
   const adminEmail = ADMIN_EMAIL;
@@ -224,7 +225,7 @@ const Admin = () => {
       if (email === adminEmail && password === adminPassword) {
         completeLocalAdminLogin();
       } else {
-        toast.error(error?.message ?? 'Invalid email or password.');
+        toast.error(error ? await describeLoginError(error, email) : 'Invalid email or password.');
       }
     } catch (error) {
       if (email === adminEmail && password === adminPassword) {

@@ -19,6 +19,7 @@ import {
 } from '@/lib/requester-profile';
 import { saveRequesterAccount, syncRequesterAccountFromUser } from '@/lib/requester-accounts';
 import { getDashboardRole, isRequesterRole } from '@/lib/dashboard-access';
+import { describeLoginError } from '@/lib/login-errors';
 
 const BRANCHES = ['HO', 'MCBO', 'MBO', 'KBO', 'VBO', 'ABO', 'MFBO', 'KSBO', 'CAC', 'BLC'];
 
@@ -109,7 +110,7 @@ const Index = () => {
       if (error) {
         toast({
           title: 'Login Failed',
-          description: error.message,
+          description: await describeLoginError(error, loginEmail),
           variant: 'destructive',
         });
       } else {
