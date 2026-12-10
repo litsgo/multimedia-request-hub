@@ -50,6 +50,7 @@ export type Database = {
           id: string
           requested_at: string
           requester_email: string
+          rejection_reason: string | null
           requester_name: string | null
           resolved_at: string | null
           status: string
@@ -59,6 +60,7 @@ export type Database = {
           id?: string
           requested_at?: string
           requester_email: string
+          rejection_reason?: string | null
           requester_name?: string | null
           resolved_at?: string | null
           status?: string
@@ -68,6 +70,7 @@ export type Database = {
           id?: string
           requested_at?: string
           requester_email?: string
+          rejection_reason?: string | null
           requester_name?: string | null
           resolved_at?: string | null
           status?: string

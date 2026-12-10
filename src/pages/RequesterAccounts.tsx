@@ -13,7 +13,12 @@ import type { Employee } from '@/types';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useQueryClient } from '@tanstack/react-query';
-import { usePendingPasswordChangeRequests } from '@/hooks/usePasswordChangeRequests';
+import {
+  usePendingPasswordChangeRequests,
+  useRejectPasswordChangeRequest,
+  type PasswordChangeRequest,
+} from '@/hooks/usePasswordChangeRequests';
+import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { ADMIN_EMAIL, getDashboardRole } from '@/lib/dashboard-access';
 import { formatEmployeeId } from '@/lib/requester-profile';
@@ -57,8 +62,24 @@ const RequesterAccountsPage = () => {
   const deleteEmployee = useDeleteEmployee();
   const queryClient = useQueryClient();
   const { data: passwordRequests = [] } = usePendingPasswordChangeRequests();
-  // employees.id -> when they asked the admin to change their password
-  const passwordRequestedAt = new Map(passwordRequests.map((request) => [request.employee_id, request.requested_at]));
+  // employees.id -> their pending "please change my password" request
+  const pendingPasswordRequest = new Map(passwordRequests.map((request) => [request.employee_id, request]));
+  const rejectPasswordRequest = useRejectPasswordChangeRequest();
+  const [requestToReject, setRequestToReject] = useState<PasswordChangeRequest | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+
+  const confirmRejectPasswordRequest = async () => {
+    if (!requestToReject) return;
+    try {
+      await rejectPasswordRequest.mutateAsync({ id: requestToReject.id, reason: rejectionReason });
+      toast.success(`Password change request from ${requestToReject.requester_name ?? requestToReject.requester_email} rejected.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to reject this request.');
+    } finally {
+      setRequestToReject(null);
+      setRejectionReason('');
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -127,7 +148,7 @@ const RequesterAccountsPage = () => {
   // Pending "please change my password" requests come first, so the admin sees them right away.
   const reqiMessage =
     passwordRequests.length > 0 && !trimmedSearch && !isEmployeesLoading
-      ? `Heads up, Admin! ${passwordRequests.length === 1 ? `${passwordRequests[0].requester_name ?? 'A requester'} asked` : `${passwordRequests.length} requesters asked`} for a password change. Look for the yellow "Password change requested" tag, then click Set password.`
+      ? `Heads up, Admin! ${passwordRequests.length === 1 ? `${passwordRequests[0].requester_name ?? 'A requester'} asked` : `${passwordRequests.length} requesters asked`} for a password change. Look for the yellow "Password change requested" tag, then click Set password or Reject.`
       : baseReqiMessage;
 
   const openEmployeeEditor = (employee: Employee) => {
@@ -389,13 +410,22 @@ const RequesterAccountsPage = () => {
                     <TableRow key={employee.id}>
                       <TableCell>
                         <span className="block">{employee.full_name}</span>
-                        {passwordRequestedAt.has(employee.id) ? (
-                          <span
-                            className="mt-1 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground animate-fade-in"
-                            title={`Requested ${format(new Date(passwordRequestedAt.get(employee.id) as string), 'MMM d, yyyy h:mm a')}`}
-                          >
-                            <KeyRound className="h-3 w-3" />
-                            Password change requested
+                        {pendingPasswordRequest.has(employee.id) ? (
+                          <span className="mt-1 flex flex-wrap items-center gap-1.5 animate-fade-in">
+                            <span
+                              className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground"
+                              title={`Requested ${format(new Date(pendingPasswordRequest.get(employee.id)!.requested_at), 'MMM d, yyyy h:mm a')}`}
+                            >
+                              <KeyRound className="h-3 w-3" />
+                              Password change requested
+                            </span>
+                            <button
+                              type="button"
+                              className="rounded-full border border-destructive/40 px-2 py-0.5 text-[11px] font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                              onClick={() => setRequestToReject(pendingPasswordRequest.get(employee.id)!)}
+                            >
+                              Reject
+                            </button>
                           </span>
                         ) : null}
                       </TableCell>
@@ -523,6 +553,38 @@ const RequesterAccountsPage = () => {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <ReqiConfirmDialog
+          open={Boolean(requestToReject)}
+          onOpenChange={(open) => {
+            if (!open && !rejectPasswordRequest.isPending) {
+              setRequestToReject(null);
+              setRejectionReason('');
+            }
+          }}
+          destructive
+          pending={rejectPasswordRequest.isPending}
+          bubble="Should I tell them it's a no for now?"
+          title={`Reject ${requestToReject?.requester_name ?? 'this'}'s password change request?`}
+          description="Their password stays the same. They'll see on their profile that the admin declined, along with your reason, and can ask again later."
+          cancelLabel="Keep request"
+          confirmLabel="Yes, reject it"
+          pendingLabel="Rejecting..."
+          onConfirm={() => void confirmRejectPasswordRequest()}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="password-reject-reason">Reason (optional)</Label>
+            <Textarea
+              id="password-reject-reason"
+              value={rejectionReason}
+              onChange={(event) => setRejectionReason(event.target.value)}
+              maxLength={300}
+              rows={3}
+              placeholder="e.g. Please use Update password on your profile; your current password still works."
+            />
+            <p className="text-right text-xs text-muted-foreground">{rejectionReason.length}/300</p>
+          </div>
+        </ReqiConfirmDialog>
 
         <ReqiConfirmDialog
           open={isDeleteDialogOpen}

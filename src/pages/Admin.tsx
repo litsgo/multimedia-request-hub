@@ -6,7 +6,7 @@ import {
   isWithinInterval,
 } from 'date-fns';
 import * as XLSX from 'xlsx';
-import { Download, Eye, EyeOff, Search } from 'lucide-react';
+import { Download, Eye, EyeOff, KeyRound, Search } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Dashboard } from '@/components/Dashboard';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { RequestMascot } from '@/components/RequestMascot';
 import { DashboardBackdrop } from '@/components/DashboardBackdrop';
 import { DeletionLogDialog } from '@/components/DeletionLogDialog';
+import { usePendingPasswordChangeRequests } from '@/hooks/usePasswordChangeRequests';
 import { MonthPicker } from '@/components/MonthPicker';
 import { countByMonth } from '@/lib/month-counts';
 import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
@@ -42,6 +43,7 @@ const Admin = () => {
   const [hasCheckedSession, setHasCheckedSession] = useState(false);
   const [welcomeName, setWelcomeName] = useState('there');
   // Last failed sign-in: which field is wrong, plus an id so each attempt replays the shake.
+  const { data: passwordRequests = [] } = usePendingPasswordChangeRequests(dashboardRole === 'admin');
   const [loginIssue, setLoginIssue] = useState<(LoginErrorDiagnosis & { attempt: number }) | null>(null);
   const navigate = useNavigate();
   const isAuthenticated = dashboardRole !== null;
@@ -254,7 +256,17 @@ const Admin = () => {
               <MonthPicker id="export-month" value={selectedMonth} onChange={setSelectedMonth} counts={monthCounts} />
               {dashboardRole === 'admin' ? (
                 <Button asChild variant="outline" className="gap-2">
-                  <Link to="/requester-accounts">Manage Requester Account</Link>
+                  <Link to="/requester-accounts">
+                    Manage Requester Account
+                    {passwordRequests.length > 0 ? (
+                      <span
+                        className="ml-1 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-foreground"
+                        aria-label={`${passwordRequests.length} password change request${passwordRequests.length === 1 ? '' : 's'}`}
+                      >
+                        {passwordRequests.length}
+                      </span>
+                    ) : null}
+                  </Link>
                 </Button>
               ) : null}
               {dashboardRole === 'admin' ? <DeletionLogDialog /> : null}
@@ -374,6 +386,32 @@ const Admin = () => {
           </div>
         ) : (
           <>
+            {dashboardRole === 'admin' && passwordRequests.length > 0 ? (
+              <div
+                role="alert"
+                className="reqi-slide-in mb-6 flex flex-col gap-3 overflow-hidden rounded-2xl border-2 border-accent bg-accent/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <RequestMascot
+                  svgClassName="w-16 sm:w-20"
+                  bubbleSide="right"
+                  mood="working"
+                  message={
+                    passwordRequests.length === 1
+                      ? `Heads up, Admin! ${passwordRequests[0].requester_name ?? passwordRequests[0].requester_email} asked you to change their password (${format(new Date(passwordRequests[0].requested_at), 'MMM d, h:mm a')}).`
+                      : `Heads up, Admin! ${passwordRequests.length} requesters asked you to change their password: ${passwordRequests
+                          .map((request) => request.requester_name ?? request.requester_email)
+                          .join(', ')}.`
+                  }
+                />
+                <Button asChild className="action-btn action-btn-key shrink-0 gap-2">
+                  <Link to="/requester-accounts">
+                    <KeyRound className="h-4 w-4" />
+                    Review requests
+                  </Link>
+                </Button>
+              </div>
+            ) : null}
+
             <div className="grid gap-6">
               <div className="mb-4">
                 <div className="relative">

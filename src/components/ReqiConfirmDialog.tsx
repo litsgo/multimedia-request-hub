@@ -27,6 +27,8 @@ interface ReqiConfirmDialogProps {
   pending?: boolean;
   destructive?: boolean;
   onConfirm: () => void;
+  /** Extra content shown under the description, such as a form field. */
+  children?: ReactNode;
 }
 
 // Reqi asks before something happens (logging out, deleting...). The confirm button does not
@@ -44,6 +46,7 @@ export function ReqiConfirmDialog({
   pending = false,
   destructive = false,
   onConfirm,
+  children,
 }: ReqiConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -64,6 +67,7 @@ export function ReqiConfirmDialog({
           </AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter className="sm:justify-center">
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm} disabled={pending}>

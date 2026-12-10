@@ -10,6 +10,8 @@ export function usePendingPasswordChangeRequests(enabled = true) {
   return useQuery({
     queryKey: ['password-change-requests', 'pending'],
     enabled,
+    // Check every minute so new requests show up without reloading the page.
+    refetchInterval: 60_000,
     queryFn: async (): Promise<PasswordChangeRequest[]> => {
       const { data, error } = await supabase
         .from('password_change_requests')
@@ -67,6 +69,34 @@ export function useRequestPasswordChange() {
       return { alreadyPending: data.alreadyPending, requestedAt: data.requestedAt, emailSent: data.emailSent };
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['password-change-requests'] });
+    },
+  });
+}
+
+// Admin: reject a pending request, with an optional reason shown to the requester.
+export function useRejectPasswordChangeRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      const { data, error } = await supabase
+        .from('password_change_requests')
+        .update({
+          status: 'rejected',
+          resolved_at: new Date().toISOString(),
+          rejection_reason: reason?.trim() ? reason.trim().slice(0, 300) : null,
+        })
+        .eq('id', id)
+        .eq('status', 'pending')
+        .select('id');
+
+      // Supabase returns plain error objects; wrap them so the admin sees the real reason.
+      if (error) throw new Error(error.message);
+      // No row back means it was already handled (or this account is not the admin).
+      if (!data || data.length === 0) throw new Error('This request was already handled.');
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['password-change-requests'] });
     },
   });

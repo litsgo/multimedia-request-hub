@@ -222,6 +222,8 @@ const ProfilePage = () => {
       : 'Saved! Your profile is up to date.'
     : passwordPending
       ? "I've asked the admin to change your password. Watch your email for a temporary one!"
+      : myPasswordRequest?.status === 'rejected'
+        ? "The admin declined your password change request. Check the note below, and ask again if you still need help."
       : `Hi ${firstName}! This is your profile. Keep your details up to date so the team knows who to reach.`;
 
   return (
@@ -446,7 +448,20 @@ const ProfilePage = () => {
                 <p className="mt-1 text-sm text-muted-foreground">
                   Ask the admin to change it. They'll set a temporary password and Reqi will email it to {email}.
                 </p>
-                {myPasswordRequest ? (
+                {myPasswordRequest?.status === 'rejected' ? (
+                  <div className="mt-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm animate-fade-in">
+                    <p className="font-medium text-destructive">
+                      The admin declined your password change request
+                      {myPasswordRequest.resolved_at ? ` on ${format(new Date(myPasswordRequest.resolved_at), 'MMM d, yyyy')}` : ''}.
+                    </p>
+                    {myPasswordRequest.rejection_reason ? (
+                      <p className="mt-1 break-words text-foreground">
+                        <span className="font-semibold">Reason:</span> {myPasswordRequest.rejection_reason}
+                      </p>
+                    ) : null}
+                    <p className="mt-1 text-xs text-muted-foreground">You can ask again if you still need help.</p>
+                  </div>
+                ) : myPasswordRequest ? (
                   <p className="mt-2 text-sm font-medium text-primary">
                     {passwordPending
                       ? `Request sent ${format(new Date(myPasswordRequest.requested_at), 'MMM d, yyyy h:mm a')}. Waiting for the admin.`
@@ -463,7 +478,11 @@ const ProfilePage = () => {
                   onClick={() => setAskAdminOpen(true)}
                 >
                   <Send className="h-4 w-4" />
-                  {passwordPending ? 'Request sent' : 'Ask the admin to change my password'}
+                  {passwordPending
+                    ? 'Request sent'
+                    : myPasswordRequest?.status === 'rejected'
+                      ? 'Ask the admin again'
+                      : 'Ask the admin to change my password'}
                 </Button>
               </div>
             </CardContent>
