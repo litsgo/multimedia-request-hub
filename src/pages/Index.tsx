@@ -50,9 +50,23 @@ const Index = () => {
         window.history.replaceState(null, '', window.location.pathname);
       }
 
+      // Links like "/?login=requester@example.com" (temporary password email) should
+      // show the login form for that requester, even if someone else is signed in here.
+      const loginEmailParam = new URLSearchParams(window.location.search).get('login')?.trim();
+      if (loginEmailParam) {
+        window.history.replaceState(null, '', window.location.pathname);
+        setEmail(loginEmailParam);
+        setAuthTab('login');
+      }
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!active) return;
       if (!session?.user) return;
+      if (loginEmailParam && session.user.email?.trim().toLowerCase() !== loginEmailParam.toLowerCase()) {
+        localStorage.removeItem('admin:authenticated');
+        await supabase.auth.signOut();
+        return;
+      }
 
       const user = session.user;
       const userRole = getDashboardRole(user.email);

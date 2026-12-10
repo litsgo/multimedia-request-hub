@@ -131,6 +131,9 @@ Deno.serve(async (request) => {
   }
 
   const signInUrl = Deno.env.get('SITE_URL') ?? request.headers.get('Origin') ?? '';
+  // ?login=<email> makes the login page show the form for this requester instead of
+  // redirecting whoever is already signed in on that browser (e.g. the admin).
+  const loginUrl = `${signInUrl.replace(/\/+$/, '')}/?login=${encodeURIComponent(recipientEmail)}`;
   const requesterName = employee.full_name?.trim() || null;
   const safePassword = escapeHtml(temporaryPassword);
   const html = renderSystemEmail({
@@ -142,7 +145,7 @@ Deno.serve(async (request) => {
       `Temporary password:<br><span style="display:inline-block;margin-top:8px;padding:10px 16px;font-family:Consolas,Menlo,monospace;font-size:18px;letter-spacing:1px;background-color:#fff8cc;border:1px dashed #ffd800;border-radius:6px;color:#10261a;">${safePassword}</span>`,
       'Sign in with this password, then change it right away from your Requester Dashboard.',
     ],
-    button: signInUrl ? { label: 'Sign in now', url: signInUrl } : undefined,
+    button: signInUrl ? { label: 'Sign in now', url: loginUrl } : undefined,
     closingHtml: "If you didn't ask for a new password, contact the multimedia admin immediately.",
   });
   const text = [
@@ -154,7 +157,7 @@ Deno.serve(async (request) => {
     `Temporary password: ${temporaryPassword}`,
     '',
     'Sign in with this password, then change it right away from your Requester Dashboard.',
-    ...(signInUrl ? [`Sign in: ${signInUrl}`] : []),
+    ...(signInUrl ? [`Sign in: ${loginUrl}`] : []),
     '',
     "If you didn't ask for a new password, contact the multimedia admin immediately.",
   ].join('\n');
