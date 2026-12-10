@@ -24,6 +24,7 @@ import { diagnoseLoginError, reqiLoginReaction, type LoginErrorDiagnosis } from 
 import { LoginFieldError } from '@/components/LoginFieldError';
 import { cn } from '@/lib/utils';
 import { RequestMascot } from '@/components/RequestMascot';
+import { DashboardBackdrop } from '@/components/DashboardBackdrop';
 import { MonthPicker } from '@/components/MonthPicker';
 import { countByMonth } from '@/lib/month-counts';
 import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
@@ -239,7 +240,8 @@ const Admin = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative isolate min-h-screen bg-background">
+      {isAuthenticated ? <DashboardBackdrop /> : null}
       <Header />
       <main className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-end mb-6">

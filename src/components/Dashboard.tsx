@@ -138,7 +138,7 @@ export function Dashboard({
   const mascotMessage = welcomeName ? `Welcome back, ${welcomeName}! ${mascotStatus}` : mascotStatus;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen">
       <div className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
         {/* Page Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">

@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { requiresGoogleRequesterProfile } from '@/lib/requester-profile';
 import { getDashboardRole } from '@/lib/dashboard-access';
 import { RequestMascot } from '@/components/RequestMascot';
+import { DashboardBackdrop } from '@/components/DashboardBackdrop';
 
 const RequesterPage = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -115,7 +116,8 @@ const RequesterPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative isolate min-h-screen bg-background">
+      <DashboardBackdrop />
       <Header />
       <main className="container mx-auto px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl">
