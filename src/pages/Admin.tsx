@@ -41,7 +41,7 @@ const Admin = () => {
         if (!active) return;
 
         if (session?.user) {
-          const role = getDashboardRole(session.user.email, session.user.user_metadata?.role);
+          const role = getDashboardRole(session.user.email);
           if (role === 'admin') {
             localStorage.setItem('admin:authenticated', 'true');
             setDashboardRole('admin');
@@ -199,7 +199,7 @@ const Admin = () => {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (data.user) {
-        const role = getDashboardRole(data.user.email, data.user.user_metadata?.role);
+        const role = getDashboardRole(data.user.email);
         if (role === 'requester') {
           const { error: signOutError } = await supabase.auth.signOut();
           toast.error(

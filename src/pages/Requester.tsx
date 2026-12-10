@@ -35,7 +35,7 @@ const RequesterPage = () => {
           return;
         }
 
-        setCanViewAllRequests(getDashboardRole(user.email, user.user_metadata?.role) === 'viewer-requester');
+        setCanViewAllRequests(getDashboardRole(user.email) === 'viewer-requester');
         setCheckingAuth(false);
       } catch {
         toast.error('Unable to verify your account. Please sign in again.');

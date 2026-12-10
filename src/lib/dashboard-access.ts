@@ -5,12 +5,14 @@ export const REQUESTS_VIEWER_REQUESTER_EMAIL = 'msmanaran.bugemco@gmail.com';
 
 export type DashboardRole = 'admin' | 'viewer' | 'viewer-requester' | 'requester';
 
-export function getDashboardRole(email: string | null | undefined, metadataRole?: unknown): DashboardRole {
+// Roles come from the email only. user_metadata is editable by the user themselves,
+// so a metadata "role" must never grant access.
+export function getDashboardRole(email: string | null | undefined): DashboardRole {
   const normalizedEmail = email?.trim().toLowerCase();
 
   if (normalizedEmail === REQUESTS_VIEWER_EMAIL) return 'viewer';
   if (normalizedEmail === REQUESTS_VIEWER_REQUESTER_EMAIL) return 'viewer-requester';
-  if (normalizedEmail === ADMIN_EMAIL.toLowerCase() || metadataRole === 'admin') return 'admin';
+  if (normalizedEmail === ADMIN_EMAIL.toLowerCase()) return 'admin';
   return 'requester';
 }
 

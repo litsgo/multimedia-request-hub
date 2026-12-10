@@ -16,23 +16,22 @@ describe('getDashboardRole', () => {
     expect(getDashboardRole(ADMIN_EMAIL)).toBe('admin');
   });
 
-  it('does not elevate the viewer account if its metadata claims admin', () => {
-    expect(getDashboardRole(REQUESTS_VIEWER_EMAIL, 'admin')).toBe('viewer');
-  });
 
   it('grants the viewer-requester email view and request access case-insensitively', () => {
     expect(getDashboardRole(REQUESTS_VIEWER_REQUESTER_EMAIL.toUpperCase())).toBe('viewer-requester');
   });
 
-  it('does not elevate the viewer-requester account if its metadata claims admin', () => {
-    expect(getDashboardRole(REQUESTS_VIEWER_REQUESTER_EMAIL, 'admin')).toBe('viewer-requester');
-  });
 
   it('keeps the viewer-requester in the requester area', () => {
     expect(isRequesterRole('viewer-requester')).toBe(true);
     expect(isRequesterRole('requester')).toBe(true);
     expect(isRequesterRole('viewer')).toBe(false);
     expect(isRequesterRole('admin')).toBe(false);
+  });
+
+  it('only grants admin to the configured admin email', () => {
+    expect(getDashboardRole('requester@example.com')).not.toBe('admin');
+    expect(getDashboardRole(` ${ADMIN_EMAIL.toUpperCase()} `)).toBe('admin');
   });
 
   it('sends other accounts to the requester area', () => {

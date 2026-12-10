@@ -48,7 +48,7 @@ const Index = () => {
       if (!session?.user) return;
 
       const user = session.user;
-      const userRole = getDashboardRole(user.email, user.user_metadata?.role);
+      const userRole = getDashboardRole(user.email);
 
       if (userRole === 'admin') {
         localStorage.setItem('admin:authenticated', 'true');
@@ -114,7 +114,7 @@ const Index = () => {
           variant: 'destructive',
         });
       } else {
-        const userRole = getDashboardRole(data.user?.email ?? loginEmail, data.user?.user_metadata?.role);
+        const userRole = getDashboardRole(data.user?.email ?? loginEmail);
         if (isRequesterRole(userRole) && data.user) {
           await syncRequesterAccountFromUser(data.user);
         }
