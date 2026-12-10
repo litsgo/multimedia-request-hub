@@ -4,6 +4,9 @@ import { Header } from '@/components/Header';
 import { MarketingBackdrop } from '@/components/MarketingBackdrop';
 import { RequestFlowAnimation } from '@/components/RequestFlowAnimation';
 import { RequestMascot } from '@/components/RequestMascot';
+import { TermsAgreement } from '@/components/TermsAgreement';
+import { ReqiConfirmDialog } from '@/components/ReqiConfirmDialog';
+import { TERMS_VERSION } from '@/lib/terms';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -40,6 +43,8 @@ const Index = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [confirmSignUpOpen, setConfirmSignUpOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [employeeId, setEmployeeId] = useState('');
@@ -216,6 +221,14 @@ const Index = () => {
       });
       return;
     }
+    if (!acceptedTerms) {
+      toast({
+        title: 'Please accept the Terms and Conditions',
+        description: 'Read the Terms and Conditions to the end, then tick the box to create your account.',
+        variant: 'destructive',
+      });
+      return;
+    }
     if (password !== confirmPassword) {
       toast({
         title: 'Password Mismatch',
@@ -246,6 +259,24 @@ const Index = () => {
         return;
       }
 
+      // Everything checks out; Reqi asks the requester to confirm their details first.
+      setConfirmSignUpOpen(true);
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Unable to check your details. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Runs after the requester confirms their details in Reqi's dialog.
+  const createAccount = async () => {
+    setLoading(true);
+
+    try {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -256,6 +287,9 @@ const Index = () => {
             full_name: fullName.trim(),
             branch,
             position: position.trim(),
+            // Proof of consent under the Data Privacy Act: which terms were accepted, and when.
+            terms_version: TERMS_VERSION,
+            terms_accepted_at: new Date().toISOString(),
           },
         },
       });
@@ -301,6 +335,7 @@ const Index = () => {
         setFullName('');
         setBranch('');
         setPosition('');
+        setAcceptedTerms(false);
       } else {
         toast({
           title: 'Sign Up Failed',
@@ -316,6 +351,7 @@ const Index = () => {
       });
     } finally {
       setLoading(false);
+      setConfirmSignUpOpen(false);
     }
   };
 
@@ -679,9 +715,45 @@ const Index = () => {
                         </button>
                       </div>
                     </div>
-                    <Button type="submit" className="w-full" disabled={loading}>
-                      {loading ? 'Creating account...' : 'Create Account'}
+                    <TermsAgreement checked={acceptedTerms} onCheckedChange={setAcceptedTerms} />
+                    <Button type="submit" className="w-full" disabled={loading || !acceptedTerms}>
+                      {loading && !confirmSignUpOpen ? 'Checking your details...' : 'Create Account'}
                     </Button>
+                    <ReqiConfirmDialog
+                      open={confirmSignUpOpen}
+                      onOpenChange={(open) => {
+                        if (!open && !loading) setConfirmSignUpOpen(false);
+                      }}
+                      pending={loading}
+                      bubble="Before I create your account, are these details correct?"
+                      title="Confirm your details"
+                      description={
+                        <span className="block space-y-3 text-left">
+                          <span className="block divide-y rounded-lg border bg-muted/40 text-sm text-foreground">
+                            {[
+                              ['Email', email.trim()],
+                              ['Employee ID', employeeId.trim()],
+                              ['Full Name', fullName.trim()],
+                              ['Branch', branch],
+                              ['Position', position.trim()],
+                            ].map(([label, value]) => (
+                              <span key={label} className="flex justify-between gap-3 px-3 py-2">
+                                <span className="text-muted-foreground">{label}</span>
+                                <span className="break-all text-right font-semibold">{value}</span>
+                              </span>
+                            ))}
+                          </span>
+                          <span className="block text-center">
+                            We'll send a confirmation link to <strong className="text-foreground">{email.trim()}</strong>, so make
+                            sure it's an address you can open.
+                          </span>
+                        </span>
+                      }
+                      cancelLabel="Let me fix something"
+                      confirmLabel="Yes, create my account"
+                      pendingLabel="Creating account..."
+                      onConfirm={() => void createAccount()}
+                    />
                   </form>
                 </TabsContent>
               </Tabs>
