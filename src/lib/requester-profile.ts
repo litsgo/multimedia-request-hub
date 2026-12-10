@@ -2,6 +2,12 @@ import type { User } from '@supabase/supabase-js';
 
 export const EMPLOYEE_ID_PATTERN = /^\d{4}-\d{3}$/;
 
+// Formats typed or pasted input as YYYY-BBB, e.g. "2025322" -> "2025-322".
+export function formatEmployeeId(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 7);
+  return digits.length > 4 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : digits;
+}
+
 export function isValidEmployeeId(employeeId: string): boolean {
   return EMPLOYEE_ID_PATTERN.test(employeeId.trim());
 }

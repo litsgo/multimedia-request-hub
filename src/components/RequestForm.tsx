@@ -46,7 +46,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { TASK_TYPE_LABELS } from '@/types';
 import type { TaskType } from '@/types';
 import { toast } from 'sonner';
-import { EMPLOYEE_ID_PATTERN } from '@/lib/requester-profile';
+import { EMPLOYEE_ID_PATTERN, formatEmployeeId } from '@/lib/requester-profile';
 
 const formSchema = z.object({
   employee_id: z.string()
@@ -252,7 +252,13 @@ export function RequestForm({ onSuccess }: RequestFormProps) {
                     Employee ID <span className="text-destructive">*</span>
                   </FormLabel>
                   <FormControl>
-                    <Input placeholder="2025-322" {...field} />
+                    <Input
+                      placeholder="2025-322"
+                      inputMode="numeric"
+                      maxLength={8}
+                      {...field}
+                      onChange={(event) => field.onChange(formatEmployeeId(event.target.value))}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

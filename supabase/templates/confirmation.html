@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirm your Multimedia Request Hub account</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f3f8f5;font-family:Arial,Helvetica,sans-serif;color:#10261a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f8f5;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #d6e6dc;">
+          <!-- Header -->
+          <tr>
+            <td style="background-color:#006633;padding:24px 32px;">
+              <p style="margin:0;font-size:20px;font-weight:bold;color:#ffffff;">Multimedia Request Hub</p>
+              <p style="margin:4px 0 0;font-size:13px;color:#cfe5d8;">Multimedia Task Management</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#ffd800;height:4px;line-height:4px;font-size:0;">&nbsp;</td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 16px;font-size:18px;font-weight:bold;color:#006633;">
+                Hello{{ if .Data.full_name }} {{ .Data.full_name }}{{ end }},
+              </p>
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">
+                Thank you for creating your requester account. Please confirm your email address to start submitting multimedia requests.
+              </p>
+              {{ if .Data.employee_id }}
+              <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#4a5f53;">
+                Employee ID: <strong style="color:#10261a;">{{ .Data.employee_id }}</strong>{{ if .Data.branch }}<br>Branch: <strong style="color:#10261a;">{{ .Data.branch }}</strong>{{ end }}
+              </p>
+              {{ end }}
+
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+                <tr>
+                  <td style="border-radius:8px;background-color:#006633;">
+                    <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;border-bottom:3px solid #ffd800;">
+                      Confirm my email
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#4a5f53;">
+                If the button doesn't work, copy and paste this link into your browser:
+              </p>
+              <p style="margin:0 0 24px;font-size:12px;line-height:1.6;word-break:break-all;">
+                <a href="{{ .ConfirmationURL }}" style="color:#006633;">{{ .ConfirmationURL }}</a>
+              </p>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#4a5f53;">
+                If you didn't create this account, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color:#f3f8f5;padding:16px 32px;border-top:1px solid #d6e6dc;">
+              <p style="margin:0;font-size:12px;color:#4a5f53;">
+                This is an automated message from the Multimedia Request Hub. Please do not reply.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

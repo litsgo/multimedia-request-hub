@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import {
   EMPLOYEE_ID_PATTERN,
+  formatEmployeeId,
   isGoogleUser,
   isValidEmployeeId,
   requiresGoogleRequesterProfile,
@@ -167,6 +168,25 @@ const Index = () => {
     setLoading(true);
 
     try {
+      // The auth.users sync trigger rejects an Employee ID that already belongs to a
+      // different email, but Supabase only reports "Database error saving new user".
+      // Check first so the requester sees the real reason.
+      const { data: existingEmployee } = await supabase
+        .from('employees')
+        .select('email')
+        .eq('employee_id', employeeId.trim())
+        .maybeSingle();
+      const existingEmail = existingEmployee?.email?.trim().toLowerCase();
+      if (existingEmail && existingEmail !== email.trim().toLowerCase()) {
+        toast({
+          title: 'Employee ID already registered',
+          description:
+            'This Employee ID is already linked to another email address. Sign in with that email, or contact the multimedia admin if this is your ID.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -183,7 +203,11 @@ const Index = () => {
       if (error) {
         toast({
           title: 'Sign Up Failed',
-          description: error.message,
+          description: /database error saving new user/i.test(error.message)
+            ? 'Your account could not be linked to your requester details. Check that your Employee ID and email are correct, or contact the multimedia admin.'
+            : /email rate limit exceeded/i.test(error.message)
+              ? 'Too many confirmation emails have been sent recently. Please wait a while and try again, or contact the multimedia admin.'
+              : error.message,
           variant: 'destructive',
         });
       } else if (data.user) {
@@ -321,7 +345,9 @@ const Index = () => {
                       type="text"
                       placeholder="2025-322"
                       value={employeeId}
-                      onChange={(event) => setEmployeeId(event.target.value)}
+                      onChange={(event) => setEmployeeId(formatEmployeeId(event.target.value))}
+                      inputMode="numeric"
+                      maxLength={8}
                       pattern={EMPLOYEE_ID_PATTERN.source}
                       title="Use the YYYY-BBB format, such as 2025-322."
                       autoComplete="off"
@@ -465,7 +491,9 @@ const Index = () => {
                         type="text"
                         placeholder="2025-322"
                         value={employeeId}
-                        onChange={(event) => setEmployeeId(event.target.value)}
+                        onChange={(event) => setEmployeeId(formatEmployeeId(event.target.value))}
+                        inputMode="numeric"
+                        maxLength={8}
                         pattern={EMPLOYEE_ID_PATTERN.source}
                         title="Use the YYYY-BBB format, such as 2025-322."
                         autoComplete="off"

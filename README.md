@@ -76,6 +76,15 @@ supabase functions deploy delete-requester-account
 supabase functions deploy set-requester-password
 ```
 
+## Signup confirmation email
+
+Signup confirmation emails are sent from `Multimedia Request Hub <multimediabugemco@gmail.com>` through Gmail SMTP, using the branded template in `supabase/templates/confirmation.html`. The settings are recorded in `supabase/config.toml`; apply them to the hosted project in the Supabase Dashboard:
+
+1. Turn on 2-Step Verification for `multimediabugemco@gmail.com`, then create a Google App Password at https://myaccount.google.com/apppasswords.
+2. **Authentication → Emails → SMTP Settings**: enable custom SMTP with host `smtp.gmail.com`, port `465`, username `multimediabugemco@gmail.com`, password = the App Password, sender email `multimediabugemco@gmail.com`, sender name `Multimedia Request Hub`.
+3. **Authentication → Emails → Templates → Confirm signup**: set the subject to `Confirm your Multimedia Request Hub account` and paste the contents of `supabase/templates/confirmation.html` into the message body.
+4. **Authentication → Rate Limits**: raise the email limit as needed (Gmail itself allows roughly 500 emails per day).
+
 The requester-account migration backfills existing complete account metadata and syncs `auth.users` into `public.employees` on account creation and profile updates.
 
 The `delete-requester-account` function requires a signed-in Supabase admin account. It removes the Auth user, `public.employees` row, linked request records, and their uploaded/completion files.

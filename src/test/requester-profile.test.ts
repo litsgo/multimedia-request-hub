@@ -1,6 +1,31 @@
 import type { User } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
-import { isValidEmployeeId, requiresGoogleRequesterProfile } from '@/lib/requester-profile';
+import { formatEmployeeId, isValidEmployeeId, requiresGoogleRequesterProfile } from '@/lib/requester-profile';
+
+describe('formatEmployeeId', () => {
+  it('inserts the dash after the first four digits', () => {
+    expect(formatEmployeeId('2025322')).toBe('2025-322');
+    expect(formatEmployeeId('20253')).toBe('2025-3');
+  });
+
+  it('leaves the first four digits without a dash', () => {
+    expect(formatEmployeeId('2025')).toBe('2025');
+    expect(formatEmployeeId('20')).toBe('20');
+  });
+
+  it('keeps an already formatted ID and strips non-digits', () => {
+    expect(formatEmployeeId('2025-322')).toBe('2025-322');
+    expect(formatEmployeeId(' 2025 / 322a ')).toBe('2025-322');
+  });
+
+  it('limits the ID to seven digits', () => {
+    expect(formatEmployeeId('202532299')).toBe('2025-322');
+  });
+
+  it('produces IDs that pass validation', () => {
+    expect(isValidEmployeeId(formatEmployeeId('2025322'))).toBe(true);
+  });
+});
 
 const makeUser = (
   provider: string,

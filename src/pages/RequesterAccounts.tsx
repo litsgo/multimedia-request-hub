@@ -13,6 +13,7 @@ import type { Employee } from '@/types';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { ADMIN_EMAIL, getDashboardRole } from '@/lib/dashboard-access';
+import { formatEmployeeId } from '@/lib/requester-profile';
 
 const RequesterAccountsPage = () => {
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState('');
@@ -373,7 +374,10 @@ const RequesterAccountsPage = () => {
                   id="requester-account-id"
                   value={employeeForm.employee_id}
                   disabled={dialogMode === 'view'}
-                  onChange={(event) => handleEmployeeFormChange('employee_id', event.target.value)}
+                  onChange={(event) => handleEmployeeFormChange('employee_id', formatEmployeeId(event.target.value))}
+                  placeholder="2025-322"
+                  inputMode="numeric"
+                  maxLength={8}
                 />
               </div>
               <div className="grid gap-2">
