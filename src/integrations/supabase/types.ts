@@ -44,6 +44,57 @@ export type Database = {
         }
         Relationships: []
       }
+      request_deletion_logs: {
+        Row: {
+          date_requested: string | null
+          deleted_at: string
+          deleted_by_email: string | null
+          deleted_by_role: string
+          id: string
+          request_id: string
+          requester_email: string | null
+          requester_employee_id: string | null
+          requester_name: string | null
+          status_at_deletion: string | null
+          target_completion_date: string | null
+          task_description: string | null
+          task_id: string | null
+          task_type: string | null
+        }
+        Insert: {
+          date_requested?: string | null
+          deleted_at?: string
+          deleted_by_email?: string | null
+          deleted_by_role: string
+          id?: string
+          request_id: string
+          requester_email?: string | null
+          requester_employee_id?: string | null
+          requester_name?: string | null
+          status_at_deletion?: string | null
+          target_completion_date?: string | null
+          task_description?: string | null
+          task_id?: string | null
+          task_type?: string | null
+        }
+        Update: {
+          date_requested?: string | null
+          deleted_at?: string
+          deleted_by_email?: string | null
+          deleted_by_role?: string
+          id?: string
+          request_id?: string
+          requester_email?: string | null
+          requester_employee_id?: string | null
+          requester_name?: string | null
+          status_at_deletion?: string | null
+          target_completion_date?: string | null
+          task_description?: string | null
+          task_id?: string | null
+          task_type?: string | null
+        }
+        Relationships: []
+      }
       requests: {
         Row: {
           created_at: string

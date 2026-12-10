@@ -25,6 +25,7 @@ import { LoginFieldError } from '@/components/LoginFieldError';
 import { cn } from '@/lib/utils';
 import { RequestMascot } from '@/components/RequestMascot';
 import { DashboardBackdrop } from '@/components/DashboardBackdrop';
+import { DeletionLogDialog } from '@/components/DeletionLogDialog';
 import { MonthPicker } from '@/components/MonthPicker';
 import { countByMonth } from '@/lib/month-counts';
 import { ReqiLogoutDialog } from '@/components/ReqiLogoutDialog';
@@ -256,6 +257,7 @@ const Admin = () => {
                   <Link to="/requester-accounts">Manage Requester Account</Link>
                 </Button>
               ) : null}
+              {dashboardRole === 'admin' ? <DeletionLogDialog /> : null}
               <Button onClick={handleExport} className="gap-2" disabled={isLoading}>
                 <Download className="h-4 w-4" />
                 Download CSV Report

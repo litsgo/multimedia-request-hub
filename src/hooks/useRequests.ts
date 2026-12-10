@@ -163,16 +163,23 @@ export function useDeleteRequest() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      // select() returns the deleted rows, so a delete blocked by the database's access
+      // rules (which silently matches nothing) is reported instead of looking successful.
+      const { data, error } = await supabase
         .from('requests')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
 
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('This request can no longer be deleted. It may have already started or been removed.');
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['requests'] });
       queryClient.invalidateQueries({ queryKey: ['user-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['request-deletion-logs'] });
     },
   });
 }

@@ -255,6 +255,20 @@
   -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%);
 }
 
+/* My Requests panel: slides in from the right; progress bars fill in */
+@keyframes panel-slide-in {
+  from { transform: translateX(100%); opacity: 0.6; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes progress-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.panel-slide-in { animation: panel-slide-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.progress-fill { transform-origin: left center; animation: progress-fill 0.9s ease-out 0.3s both; }
+
 /* Reqi the mascot */
 @keyframes mascot-bob {
   0%, 100% { transform: translateY(0); }
@@ -354,6 +368,19 @@
 }
 
 .field-shake { animation: field-shake 0.45s ease-in-out; }
+
+/* Request form: missing fields shake on each submit attempt. Two identical keyframes,
+   alternated per attempt, so the browser replays the animation every time. */
+@keyframes field-shake-alt {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+
+.form-shake-0 [aria-invalid="true"] { animation: field-shake 0.45s ease-in-out; }
+.form-shake-1 [aria-invalid="true"] { animation: field-shake-alt 0.45s ease-in-out; }
 .field-error-in { animation: fade-in 0.3s ease-out both; }
 
 /* Delivery overlay: envelope leaves Reqi, then confetti on success */
@@ -454,6 +481,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .panel-slide-in,
+  .progress-fill,
+  .form-shake-0 [aria-invalid="true"],
+  .form-shake-1 [aria-invalid="true"],
   .dashboard-blob,
   .mascot-oops .mascot-bob,
   .field-shake,

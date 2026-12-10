@@ -127,6 +127,7 @@ export function useDeleteEmployee() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       queryClient.invalidateQueries({ queryKey: ['requests'] });
+      queryClient.invalidateQueries({ queryKey: ['request-deletion-logs'] });
     },
   });
 }

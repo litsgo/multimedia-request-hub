@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { format } from 'date-fns';
@@ -47,6 +47,9 @@ import { TASK_TYPE_LABELS } from '@/types';
 import type { TaskType } from '@/types';
 import { toast } from 'sonner';
 import { EMPLOYEE_ID_PATTERN, formatEmployeeId } from '@/lib/requester-profile';
+import { RequestMascot } from './RequestMascot';
+import { ReqiConfirmDialog } from './ReqiConfirmDialog';
+import { ReqiSuccessOverlay } from './ReqiSuccessOverlay';
 
 const formSchema = z.object({
   employee_id: z.string()
@@ -89,6 +92,29 @@ const formSchema = z.object({
 
 type FormData = z.infer<typeof formSchema>;
 
+// Field names as the requester sees them, in form order, for Reqi's "still missing" list.
+const FIELD_LABELS: [keyof FormData, string][] = [
+  ['employee_id', 'Employee ID'],
+  ['full_name', 'Full Name'],
+  ['branch', 'Branch'],
+  ['task_type', 'Task Type'],
+  ['photo_documentation_dates', 'Photo/Documentation dates'],
+  ['dimension', 'Dimension'],
+  ['task_description', 'Task Description'],
+  ['target_completion_date', 'Target Completion Date'],
+  ['facebook_post_image', 'Facebook post image'],
+  ['notes', 'Notes'],
+];
+
+function listMissing(errors: FieldErrors<FormData>): string[] {
+  return FIELD_LABELS.filter(([name]) => errors[name]).map(([, label]) => label);
+}
+
+function joinLabels(labels: string[]): string {
+  if (labels.length <= 1) return labels[0] ?? '';
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+}
+
 interface RequestFormProps {
   onSuccess?: () => void;
 }
@@ -96,6 +122,12 @@ interface RequestFormProps {
 export function RequestForm({ onSuccess }: RequestFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
+  // Counts submit attempts with missing fields, so the shake replays and Reqi reacts each time.
+  const [missingAttempts, setMissingAttempts] = useState(0);
+  // Valid form data waiting for the requester to confirm in Reqi's dialog.
+  const [pendingRequest, setPendingRequest] = useState<FormData | null>(null);
+  // Shown in Reqi's success celebration after the request is saved.
+  const [submittedRequest, setSubmittedRequest] = useState<{ taskId: string; taskType: string; deadline: Date } | null>(null);
   const findOrCreateEmployee = useFindOrCreateEmployee();
   const createRequest = useCreateRequest();
   const navigate = useNavigate();
@@ -204,7 +236,7 @@ export function RequestForm({ onSuccess }: RequestFormProps) {
         facebookPostImageUrl = JSON.stringify(uploadedUrls);
       }
 
-      await createRequest.mutateAsync({
+      const created = await createRequest.mutateAsync({
         employee_id: employee.id,
         task_type: data.task_type,
         task_description: data.task_description,
@@ -214,9 +246,12 @@ export function RequestForm({ onSuccess }: RequestFormProps) {
         dimension: data.dimension || null,
       });
 
-      toast.success('Task added successfully.', { duration: 10000 });
+      setSubmittedRequest({
+        taskId: created.task_id,
+        taskType: TASK_TYPE_LABELS[data.task_type],
+        deadline: data.target_completion_date,
+      });
       form.reset();
-      onSuccess?.();
       setTimeout(() => {
         navigate(0);
       }, 10000);
@@ -229,6 +264,37 @@ export function RequestForm({ onSuccess }: RequestFormProps) {
     }
   }
 
+  // onSuccess may close the surrounding dialog, so it waits until Reqi's celebration is closed.
+  const closeSuccess = () => {
+    setSubmittedRequest(null);
+    onSuccess?.();
+  };
+
+  useEffect(() => {
+    if (!submittedRequest) return;
+    const timer = window.setTimeout(closeSuccess, 5000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restart only when a new request is submitted
+  }, [submittedRequest]);
+
+  const handleValid = (data: FormData) => {
+    setMissingAttempts(0);
+    setPendingRequest(data);
+  };
+
+  const handleInvalid = () => {
+    setMissingAttempts((count) => count + 1);
+  };
+
+  const confirmSubmit = async () => {
+    if (!pendingRequest) return;
+    await onSubmit(pendingRequest);
+    setPendingRequest(null);
+  };
+
+  const missingFields = listMissing(form.formState.errors);
+  const showMissingAlert = missingAttempts > 0 && missingFields.length > 0;
+
   const handleCancelConfirm = () => {
     toast.success('Cancelled successfully.');
     form.reset();
@@ -238,7 +304,11 @@ export function RequestForm({ onSuccess }: RequestFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form
+        onSubmit={form.handleSubmit(handleValid, handleInvalid)}
+        className={cn('space-y-6', missingAttempts > 0 && `form-shake-${missingAttempts % 2}`)}
+        noValidate
+      >
         <div className="space-y-4">
           <h3 className="text-lg font-semibold font-display text-foreground">Employee Information</h3>
           
@@ -574,6 +644,78 @@ export function RequestForm({ onSuccess }: RequestFormProps) {
             )}
           />
         </div>
+
+        {showMissingAlert ? (
+          <div
+            key={missingAttempts}
+            role="alert"
+            className="field-error-in flex items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-3"
+          >
+            <RequestMascot
+              svgClassName="w-14 shrink-0"
+              bubbleSide="right"
+              mood="oops"
+              message={
+                missingFields.length === 1
+                  ? `Wait! I still need your ${missingFields[0]}.`
+                  : `Wait! I still need ${missingFields.length} things: ${joinLabels(missingFields)}.`
+              }
+            />
+          </div>
+        ) : null}
+
+        {submittedRequest ? (
+          <ReqiSuccessOverlay
+            title="Request submitted!"
+            message={
+              <>
+                Reqi passed your {submittedRequest.taskType.toLowerCase()}
+                {submittedRequest.taskId ? (
+                  <>
+                    {' '}(<span className="font-semibold text-foreground">{submittedRequest.taskId}</span>)
+                  </>
+                ) : null}{' '}
+                to the multimedia team. It's due {format(submittedRequest.deadline, 'MMM d, yyyy')}. You can follow it
+                in My Requests.
+              </>
+            }
+            onClose={closeSuccess}
+          />
+        ) : null}
+
+        <ReqiConfirmDialog
+          open={Boolean(pendingRequest)}
+          onOpenChange={(open) => {
+            if (!open && !isSubmitting) setPendingRequest(null);
+          }}
+          pending={isSubmitting}
+          bubble="Everything looks good! Ready to send this to the team?"
+          title="Submit this request?"
+          description={
+            pendingRequest ? (
+              <span className="block space-y-2 text-left">
+                <span className="block rounded-lg bg-muted/60 p-3 text-sm text-foreground">
+                  <span className="block">
+                    <span className="font-semibold">Task:</span> {TASK_TYPE_LABELS[pendingRequest.task_type]}
+                  </span>
+                  <span className="block">
+                    <span className="font-semibold">Needed by:</span> {format(pendingRequest.target_completion_date, 'PPP')}
+                  </span>
+                  <span className="line-clamp-2 block break-words">
+                    <span className="font-semibold">Details:</span> {pendingRequest.task_description}
+                  </span>
+                </span>
+                <span className="block text-center">
+                  Please double-check everything. Once it's sent, the multimedia team will start working on it.
+                </span>
+              </span>
+            ) : null
+          }
+          cancelLabel="Let me check again"
+          confirmLabel="Yes, submit it"
+          pendingLabel="Submitting..."
+          onConfirm={() => void confirmSubmit()}
+        />
 
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <AlertDialog open={isCancelOpen} onOpenChange={setIsCancelOpen}>
