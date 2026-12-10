@@ -11,6 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useEmployees, useUpdateEmployee, useDeleteEmployee } from '@/hooks/useEmployees';
 import type { Employee } from '@/types';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { useQueryClient } from '@tanstack/react-query';
+import { usePendingPasswordChangeRequests } from '@/hooks/usePasswordChangeRequests';
 import { supabase } from '@/integrations/supabase/client';
 import { ADMIN_EMAIL, getDashboardRole } from '@/lib/dashboard-access';
 import { formatEmployeeId } from '@/lib/requester-profile';
@@ -52,6 +55,10 @@ const RequesterAccountsPage = () => {
   } = useEmployees();
   const updateEmployee = useUpdateEmployee();
   const deleteEmployee = useDeleteEmployee();
+  const queryClient = useQueryClient();
+  const { data: passwordRequests = [] } = usePendingPasswordChangeRequests();
+  // employees.id -> when they asked the admin to change their password
+  const passwordRequestedAt = new Map(passwordRequests.map((request) => [request.employee_id, request.requested_at]));
 
   useEffect(() => {
     let active = true;
@@ -112,11 +119,16 @@ const RequesterAccountsPage = () => {
     });
   }, [employees, employeeSearchQuery]);
 
-  const reqiMessage =
+  const baseReqiMessage =
     reqiIdleMessage ??
     (filteredEmployees.length === 0
       ? `Hmm, no one matches "${trimmedSearch}". Try a different name, email, branch, or Employee ID.`
       : `Found ${filteredEmployees.length} matching account${filteredEmployees.length === 1 ? '' : 's'}!`);
+  // Pending "please change my password" requests come first, so the admin sees them right away.
+  const reqiMessage =
+    passwordRequests.length > 0 && !trimmedSearch && !isEmployeesLoading
+      ? `Heads up, Admin! ${passwordRequests.length === 1 ? `${passwordRequests[0].requester_name ?? 'A requester'} asked` : `${passwordRequests.length} requesters asked`} for a password change. Look for the yellow "Password change requested" tag, then click Set password.`
+      : baseReqiMessage;
 
   const openEmployeeEditor = (employee: Employee) => {
     setDialogMode('edit');
@@ -285,6 +297,7 @@ const RequesterAccountsPage = () => {
         const emailedTo = data.recipientEmail ?? passwordEmployee.email ?? 'the requester';
         toast.success(`Temporary password set and emailed to ${emailedTo}.`);
         setPasswordEmailedTo(emailedTo);
+        queryClient.invalidateQueries({ queryKey: ['password-change-requests'] });
         window.setTimeout(closePasswordDialog, 1800);
         return;
       } else {
@@ -293,6 +306,7 @@ const RequesterAccountsPage = () => {
           { duration: 10000 },
         );
       }
+      queryClient.invalidateQueries({ queryKey: ['password-change-requests'] });
       closePasswordDialog();
     } catch (error) {
       console.error('Requester password update failed:', error);
@@ -373,7 +387,18 @@ const RequesterAccountsPage = () => {
                 <TableBody>
                   {filteredEmployees.map((employee) => (
                     <TableRow key={employee.id}>
-                      <TableCell>{employee.full_name}</TableCell>
+                      <TableCell>
+                        <span className="block">{employee.full_name}</span>
+                        {passwordRequestedAt.has(employee.id) ? (
+                          <span
+                            className="mt-1 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground animate-fade-in"
+                            title={`Requested ${format(new Date(passwordRequestedAt.get(employee.id) as string), 'MMM d, yyyy h:mm a')}`}
+                          >
+                            <KeyRound className="h-3 w-3" />
+                            Password change requested
+                          </span>
+                        ) : null}
+                      </TableCell>
                       <TableCell>{employee.employee_id}</TableCell>
                       <TableCell>{employee.branch}</TableCell>
                       <TableCell>{employee.email ?? 'No email'}</TableCell>

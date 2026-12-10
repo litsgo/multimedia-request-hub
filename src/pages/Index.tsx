@@ -7,6 +7,7 @@ import { RequestMascot } from '@/components/RequestMascot';
 import { TermsAgreement } from '@/components/TermsAgreement';
 import { ReqiConfirmDialog } from '@/components/ReqiConfirmDialog';
 import { TERMS_VERSION } from '@/lib/terms';
+import { BRANCHES } from '@/lib/branches';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -37,7 +38,6 @@ import { LoginFieldError } from '@/components/LoginFieldError';
 import { cn } from '@/lib/utils';
 import { ToastAction } from '@/components/ui/toast';
 
-const BRANCHES = ['HO', 'MCBO', 'MBO', 'KBO', 'VBO', 'ABO', 'MFBO', 'KSBO', 'CAC', 'BLC'];
 
 const Index = () => {
   const [email, setEmail] = useState('');

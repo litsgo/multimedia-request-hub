@@ -44,6 +44,36 @@ export type Database = {
         }
         Relationships: []
       }
+      password_change_requests: {
+        Row: {
+          employee_id: string
+          id: string
+          requested_at: string
+          requester_email: string
+          requester_name: string | null
+          resolved_at: string | null
+          status: string
+        }
+        Insert: {
+          employee_id: string
+          id?: string
+          requested_at?: string
+          requester_email: string
+          requester_name?: string | null
+          resolved_at?: string | null
+          status?: string
+        }
+        Update: {
+          employee_id?: string
+          id?: string
+          requested_at?: string
+          requester_email?: string
+          requester_name?: string | null
+          resolved_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       request_deletion_logs: {
         Row: {
           date_requested: string | null

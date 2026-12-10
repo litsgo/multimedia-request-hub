@@ -9,6 +9,9 @@ verify_jwt = true
 [functions.set-requester-password]
 verify_jwt = true
 
+[functions.request-password-change]
+verify_jwt = true
+
 # Signup confirmation email: sent from the system (via Gmail SMTP), not Supabase's default sender.
 [auth.email.template.confirmation]
 subject = "Confirm your Multimedia Request Hub account"

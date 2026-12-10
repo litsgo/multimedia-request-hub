@@ -124,7 +124,15 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Unable to update the requester password.' }, 500);
   }
 
-  // The password is already set; a failed email is reported so the admin can share it another way.
+  // Setting a temporary password answers any pending "please change my password" request.
+  const { error: resolveError } = await serviceClient
+    .from('password_change_requests')
+    .update({ status: 'resolved', resolved_at: new Date().toISOString() })
+    .eq('employee_id', employeeId)
+    .eq('status', 'pending');
+  if (resolveError) console.error('Unable to resolve password change requests:', resolveError.message);
+
+    // The password is already set; a failed email is reported so the admin can share it another way.
   const recipientEmail = employee.email?.trim();
   if (!recipientEmail) {
     return jsonResponse({ success: true, emailSent: false, emailError: 'The requester has no registered email address.' });
