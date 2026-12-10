@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ADMIN_EMAIL,
   getDashboardRole,
+  isRequesterRole,
   REQUESTS_VIEWER_EMAIL,
   REQUESTS_VIEWER_REQUESTER_EMAIL,
 } from '@/lib/dashboard-access';
@@ -25,6 +26,13 @@ describe('getDashboardRole', () => {
 
   it('does not elevate the viewer-requester account if its metadata claims admin', () => {
     expect(getDashboardRole(REQUESTS_VIEWER_REQUESTER_EMAIL, 'admin')).toBe('viewer-requester');
+  });
+
+  it('keeps the viewer-requester in the requester area', () => {
+    expect(isRequesterRole('viewer-requester')).toBe(true);
+    expect(isRequesterRole('requester')).toBe(true);
+    expect(isRequesterRole('viewer')).toBe(false);
+    expect(isRequesterRole('admin')).toBe(false);
   });
 
   it('sends other accounts to the requester area', () => {

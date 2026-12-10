@@ -18,7 +18,7 @@ import {
   requiresGoogleRequesterProfile,
 } from '@/lib/requester-profile';
 import { saveRequesterAccount, syncRequesterAccountFromUser } from '@/lib/requester-accounts';
-import { getDashboardRole } from '@/lib/dashboard-access';
+import { getDashboardRole, isRequesterRole } from '@/lib/dashboard-access';
 
 const BRANCHES = ['HO', 'MCBO', 'MBO', 'KBO', 'VBO', 'ABO', 'MFBO', 'KSBO', 'CAC', 'BLC'];
 
@@ -55,7 +55,7 @@ const Index = () => {
         return;
       }
 
-      if (userRole === 'viewer' || userRole === 'viewer-requester') {
+      if (userRole === 'viewer') {
         localStorage.removeItem('admin:authenticated');
         navigate('/admin', { replace: true });
         return;
@@ -114,7 +114,7 @@ const Index = () => {
         });
       } else {
         const userRole = getDashboardRole(data.user?.email ?? loginEmail, data.user?.user_metadata?.role);
-        if (userRole === 'requester' && data.user) {
+        if (isRequesterRole(userRole) && data.user) {
           await syncRequesterAccountFromUser(data.user);
         }
         if (userRole === 'admin') {
@@ -126,7 +126,7 @@ const Index = () => {
           title: 'Login Successful',
           description: 'Welcome back!',
         });
-        navigate(userRole === 'requester' ? '/requester' : '/admin');
+        navigate(isRequesterRole(userRole) ? '/requester' : '/admin');
       }
     } catch (error) {
       toast({
@@ -211,7 +211,7 @@ const Index = () => {
           variant: 'destructive',
         });
       } else if (data.user) {
-        if (getDashboardRole(data.user.email) === 'requester') {
+        if (isRequesterRole(getDashboardRole(data.user.email))) {
           try {
             await saveRequesterAccount({
               employee_id: employeeId,

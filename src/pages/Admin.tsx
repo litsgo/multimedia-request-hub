@@ -277,6 +277,11 @@ const Admin = () => {
                 <Download className="h-4 w-4" />
                 Download All Requests (Excel)
               </Button>
+              {dashboardRole === 'viewer-requester' ? (
+                <Button asChild variant="outline" className="gap-2">
+                  <Link to="/requester">My Requester Page</Link>
+                </Button>
+              ) : null}
               <Button variant="outline" onClick={handleLogout}>
                 Log out
               </Button>
@@ -384,7 +389,7 @@ const Admin = () => {
                 );
               })} 
               isLoading={isLoading} 
-              hideNewRequestButton={dashboardRole !== 'viewer-requester'}
+              hideNewRequestButton
               readOnly={dashboardRole === 'viewer' || dashboardRole === 'viewer-requester'}
             />
           </>

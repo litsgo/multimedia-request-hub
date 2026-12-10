@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Menu, LogOut } from 'lucide-react';
+import { Menu, LogOut, Eye } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { RequestForm } from '@/components/RequestForm';
@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { requiresGoogleRequesterProfile } from '@/lib/requester-profile';
+import { getDashboardRole } from '@/lib/dashboard-access';
 
 const RequesterPage = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -20,6 +21,7 @@ const RequesterPage = () => {
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [canViewAllRequests, setCanViewAllRequests] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -33,6 +35,7 @@ const RequesterPage = () => {
           return;
         }
 
+        setCanViewAllRequests(getDashboardRole(user.email, user.user_metadata?.role) === 'viewer-requester');
         setCheckingAuth(false);
       } catch {
         toast.error('Unable to verify your account. Please sign in again.');
@@ -113,7 +116,17 @@ const RequesterPage = () => {
         <div className="mx-auto max-w-3xl">
           <div className="flex justify-between items-center mb-6">
             <h1 className="text-2xl font-bold">Requester Dashboard</h1>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {canViewAllRequests ? (
+                <Button
+                  size="sm"
+                  onClick={() => navigate('/admin')}
+                  className="flex items-center gap-2"
+                >
+                  <Eye className="h-4 w-4" />
+                  View All Requests
+                </Button>
+              ) : null}
               <Button
                 variant="outline"
                 size="sm"
