@@ -44,9 +44,9 @@ const Admin = () => {
           if (role === 'admin') {
             localStorage.setItem('admin:authenticated', 'true');
             setDashboardRole('admin');
-          } else if (role === 'viewer') {
+          } else if (role === 'viewer' || role === 'viewer-requester') {
             localStorage.removeItem('admin:authenticated');
-            setDashboardRole('viewer');
+            setDashboardRole(role);
           } else {
             localStorage.removeItem('admin:authenticated');
             setDashboardRole(null);
@@ -73,6 +73,20 @@ const Admin = () => {
   const [selectedMonth, setSelectedMonth] = useState(() => format(new Date(), 'yyyy-MM'));
   const [searchQuery, setSearchQuery] = useState('');
 
+  const toExportRow = (request: RequestWithEmployee) => ({
+    'Task ID': request.task_id,
+    'Requester Name': request.employee.full_name,
+    'Employee ID': request.employee.employee_id,
+    'Branch / Department': request.employee.branch,
+    Email: request.employee.email ?? '',
+    'Task Type': TASK_TYPE_LABELS[request.task_type as TaskType],
+    Description: request.task_description,
+    'Date Requested': format(new Date(request.date_requested), 'yyyy-MM-dd'),
+    Deadline: format(new Date(request.target_completion_date), 'yyyy-MM-dd'),
+    Status: STATUS_LABELS[request.status as TaskStatus],
+    Notes: request.notes ?? '',
+  });
+
   const exportRows = useMemo(() => {
     const [year, month] = selectedMonth.split('-').map(Number);
     const interval = {
@@ -85,42 +99,34 @@ const Admin = () => {
         const requestedDate = new Date(request.date_requested);
         return isWithinInterval(requestedDate, interval);
       })
-      .map((request: RequestWithEmployee) => ({
-        'Task ID': request.task_id,
-        'Requester Name': request.employee.full_name,
-        'Employee ID': request.employee.employee_id,
-        'Branch / Department': request.employee.branch,
-        Email: request.employee.email ?? '',
-        'Task Type': TASK_TYPE_LABELS[request.task_type as TaskType],
-        Description: request.task_description,
-        'Date Requested': format(new Date(request.date_requested), 'yyyy-MM-dd'),
-        Deadline: format(new Date(request.target_completion_date), 'yyyy-MM-dd'),
-        Status: STATUS_LABELS[request.status as TaskStatus],
-        Notes: request.notes ?? '',
-      }));
+      .map(toExportRow);
   }, [requests, selectedMonth]);
 
-  const handleExport = () => {
+  const canDownload = (rowCount: number) => {
     if (isLoading) {
       toast.info('Loading requests. Please try again in a moment.');
-      return;
+      return false;
     }
 
     if (!isAuthenticated) {
       toast.error('Please log in to download reports.');
-      return;
+      return false;
     }
 
-    if (exportRows.length === 0) {
+    if (rowCount === 0) {
       toast.warning('No requests available to export.');
-      return;
+      return false;
     }
 
-    const worksheet = XLSX.utils.json_to_sheet(exportRows);
+    return true;
+  };
+
+  const downloadCsv = (rows: ReturnType<typeof toExportRow>[], fileName: string) => {
+    if (!canDownload(rows.length)) return;
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
     const csv = XLSX.utils.sheet_to_csv(worksheet);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const monthLabel = format(new Date(`${selectedMonth}-01`), 'yyyy-MM');
-    const fileName = `Multimedia Request Report Form-${monthLabel}.csv`;
 
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -131,16 +137,101 @@ const Admin = () => {
     URL.revokeObjectURL(link.href);
   };
 
-  const handleLogin = (event: React.FormEvent) => {
+  const handleExport = () => {
+    const monthLabel = format(new Date(`${selectedMonth}-01`), 'yyyy-MM');
+    downloadCsv(exportRows, `Multimedia Request Report Form-${monthLabel}.csv`);
+  };
+
+  // Excel workbook with a Summary sheet followed by one sheet per month, oldest month first.
+  const handleExportAll = () => {
+    if (!canDownload(requests.length)) return;
+
+    const requestsByMonth = new Map<string, RequestWithEmployee[]>();
+    [...requests]
+      .sort((a, b) => new Date(a.date_requested).getTime() - new Date(b.date_requested).getTime())
+      .forEach((request) => {
+        const monthKey = format(new Date(request.date_requested), 'yyyy-MM');
+        requestsByMonth.set(monthKey, [...(requestsByMonth.get(monthKey) ?? []), request]);
+      });
+
+    const countByStatus = (monthRequests: RequestWithEmployee[]) =>
+      Object.fromEntries(
+        (Object.entries(STATUS_LABELS) as [TaskStatus, string][]).map(([status, label]) => [
+          label,
+          monthRequests.filter((request) => request.status === status).length,
+        ]),
+      );
+
+    const summaryRows = [...requestsByMonth.entries()].map(([monthKey, monthRequests]) => ({
+      Month: format(new Date(`${monthKey}-01T00:00:00`), 'MMMM yyyy'),
+      'Total Requests': monthRequests.length,
+      ...countByStatus(monthRequests),
+    }));
+    summaryRows.push({ Month: 'All Months', 'Total Requests': requests.length, ...countByStatus(requests) });
+
+    const workbook = XLSX.utils.book_new();
+    const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+    summarySheet['!cols'] = [{ wch: 18 }, { wch: 15 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 11 }];
+    XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+
+    requestsByMonth.forEach((monthRequests, monthKey) => {
+      const sheet = XLSX.utils.json_to_sheet(monthRequests.map(toExportRow));
+      sheet['!cols'] = [14, 26, 13, 24, 30, 22, 50, 15, 12, 12, 40].map((wch) => ({ wch }));
+      if (sheet['!ref']) sheet['!autofilter'] = { ref: sheet['!ref'] };
+      XLSX.utils.book_append_sheet(workbook, sheet, format(new Date(`${monthKey}-01T00:00:00`), 'MMMM yyyy'));
+    });
+
+    XLSX.writeFile(workbook, `Multimedia Request Report Form-All-${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+  };
+
+  const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (email === adminEmail && password === adminPassword) {
+
+    const completeLocalAdminLogin = () => {
       localStorage.setItem('admin:authenticated', 'true');
       setDashboardRole('admin');
       setEmail('');
       setPassword('');
       toast.success('Logged in successfully.');
-    } else {
-      toast.error('Invalid email or password.');
+    };
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (data.user) {
+        const role = getDashboardRole(data.user.email, data.user.user_metadata?.role);
+        if (role === 'requester') {
+          const { error: signOutError } = await supabase.auth.signOut();
+          toast.error(
+            signOutError
+              ? `This account does not have dashboard access, and sign out failed: ${signOutError.message}`
+              : 'This account does not have dashboard access.',
+          );
+          return;
+        }
+
+        if (role === 'admin') {
+          localStorage.setItem('admin:authenticated', 'true');
+        } else {
+          localStorage.removeItem('admin:authenticated');
+        }
+        setDashboardRole(role);
+        setEmail('');
+        setPassword('');
+        toast.success('Logged in successfully.');
+        return;
+      }
+
+      if (email === adminEmail && password === adminPassword) {
+        completeLocalAdminLogin();
+      } else {
+        toast.error(error?.message ?? 'Invalid email or password.');
+      }
+    } catch (error) {
+      if (email === adminEmail && password === adminPassword) {
+        completeLocalAdminLogin();
+      } else {
+        toast.error(error instanceof Error ? error.message : 'Unable to sign in.');
+      }
     }
   };
 
@@ -178,6 +269,14 @@ const Admin = () => {
                 <Download className="h-4 w-4" />
                 Download CSV Report
               </Button>
+              <Button
+                onClick={handleExportAll}
+                className="gap-2 bg-accent text-accent-foreground hover:bg-accent/90"
+                disabled={isLoading}
+              >
+                <Download className="h-4 w-4" />
+                Download All Requests (Excel)
+              </Button>
               <Button variant="outline" onClick={handleLogout}>
                 Log out
               </Button>
@@ -191,10 +290,12 @@ const Admin = () => {
           </p>
         ) : !isAuthenticated ? (
           <div className="mx-auto max-w-md">
-            <Card className="shadow-card">
+            <Card className="shadow-card overflow-hidden border-t-4 border-t-primary">
               <CardHeader>
                 <CardTitle className="font-display text-xl">Admin Login</CardTitle>
-                <CardDescription>Enter your admin credentials to continue.</CardDescription>
+                <CardDescription>
+                  Sign in with your Supabase account for secure account deletion and request-output emails.
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <form className="space-y-4" onSubmit={handleLogin}>
@@ -283,8 +384,8 @@ const Admin = () => {
                 );
               })} 
               isLoading={isLoading} 
-              hideNewRequestButton 
-              readOnly={dashboardRole === 'viewer'}
+              hideNewRequestButton={dashboardRole !== 'viewer-requester'}
+              readOnly={dashboardRole === 'viewer' || dashboardRole === 'viewer-requester'}
             />
           </>
         )}

@@ -17,10 +17,11 @@ export function StatsCard({ title, value, subtitle, icon: Icon, trend, className
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-xl bg-card p-6 shadow-card transition-all duration-200 hover:shadow-card-hover animate-fade-in',
+        'relative overflow-hidden rounded-xl border border-border bg-card p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card-hover animate-fade-in',
         className
       )}
     >
+      <div className="absolute inset-y-0 left-0 w-1 bg-primary" aria-hidden="true" />
       <div className="flex items-start justify-between">
         <div className="space-y-2">
           <p className="text-sm font-medium text-muted-foreground">{title}</p>
@@ -37,8 +38,8 @@ export function StatsCard({ title, value, subtitle, icon: Icon, trend, className
             </p>
           )}
         </div>
-        <div className="rounded-lg bg-primary/10 p-3">
-          <Icon className="h-6 w-6 text-primary" />
+        <div className="rounded-lg bg-accent p-3 shadow-sm">
+          <Icon className="h-6 w-6 text-accent-foreground" />
         </div>
       </div>
     </div>

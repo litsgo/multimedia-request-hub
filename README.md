@@ -72,9 +72,15 @@ The completion email function uses Resend and a private Supabase Storage bucket.
 supabase secrets set RESEND_API_KEY="your-resend-api-key" OUTPUT_EMAIL_FROM="Multimedia Requests <verified-sender@example.com>" ADMIN_EMAIL=multimediabugemco@gmail.com
 supabase db push
 supabase functions deploy complete-request-with-output
+supabase functions deploy delete-requester-account
+supabase functions deploy set-requester-password
 ```
 
 The requester-account migration backfills existing complete account metadata and syncs `auth.users` into `public.employees` on account creation and profile updates.
+
+The `delete-requester-account` function requires a signed-in Supabase admin account. It removes the Auth user, `public.employees` row, linked request records, and their uploaded/completion files.
+
+The `set-requester-password` function lets an authenticated admin set a temporary password for a requester. The requester can then change it in the Requester Profile; existing passwords are never readable.
 
 ## Can I connect a custom domain to my Lovable project?
 

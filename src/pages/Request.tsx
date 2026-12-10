@@ -95,7 +95,7 @@ const RequestPage = () => {
             </div>
           </div>
 
-          <Card className="shadow-card">
+          <Card className="shadow-card overflow-hidden border-t-4 border-t-primary">
             <CardHeader>
               <CardTitle className="font-display text-2xl">Create New Request</CardTitle>
             </CardHeader>

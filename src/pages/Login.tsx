@@ -54,7 +54,7 @@ const Login = () => {
       <Header />
       <main className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <Card className="shadow-card">
+          <Card className="shadow-card overflow-hidden border-t-4 border-t-primary">
             <CardHeader className="text-center">
               <CardTitle className="font-display text-2xl">Admin Login</CardTitle>
               <CardDescription>

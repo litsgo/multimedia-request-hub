@@ -2,3 +2,9 @@ project_id = "xenltnqugyvxzlbrwwwl"
 
 [functions.complete-request-with-output]
 verify_jwt = true
+
+[functions.delete-requester-account]
+verify_jwt = true
+
+[functions.set-requester-password]
+verify_jwt = true

@@ -54,7 +54,7 @@ const Index = () => {
         return;
       }
 
-      if (userRole === 'viewer') {
+      if (userRole === 'viewer' || userRole === 'viewer-requester') {
         localStorage.removeItem('admin:authenticated');
         navigate('/admin', { replace: true });
         return;
@@ -305,7 +305,7 @@ const Index = () => {
         <Header />
         <main className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-md">
-            <Card className="shadow-card">
+            <Card className="shadow-card overflow-hidden border-t-4 border-t-primary">
               <CardHeader className="text-center">
                 <CardTitle className="font-display text-2xl">Complete Your Requester Profile</CardTitle>
                 <CardDescription>
@@ -386,9 +386,9 @@ const Index = () => {
       <Header />
       <main className="container mx-auto px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <Card className="shadow-card">
+          <Card className="shadow-card overflow-hidden border-t-4 border-t-primary">
             <CardHeader className="text-center">
-              <CardTitle className="font-display text-2xl">Multimedia Request Hub</CardTitle>
+              <CardTitle className="font-display text-2xl text-primary">Multimedia Request Hub</CardTitle>
               <CardDescription>
                 Sign in to your account or create a new one
               </CardDescription>

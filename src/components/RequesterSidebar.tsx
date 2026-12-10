@@ -29,30 +29,30 @@ export function RequesterSidebar({ isOpen, onClose }: RequesterSidebarProps) {
   const getStatusIcon = (status: TaskStatus) => {
     switch (status) {
       case 'completed':
-        return <CheckCircle className="h-4 w-4 text-green-500" />;
+        return <CheckCircle className="h-4 w-4 text-status-completed" />;
       case 'in_progress':
-        return <Clock className="h-4 w-4 text-blue-500" />;
+        return <Clock className="h-4 w-4 text-status-progress" />;
       case 'pending':
-        return <AlertCircle className="h-4 w-4 text-yellow-500" />;
+        return <AlertCircle className="h-4 w-4 text-status-pending" />;
       case 'cancelled':
-        return <X className="h-4 w-4 text-red-500" />;
+        return <X className="h-4 w-4 text-status-cancelled" />;
       default:
-        return <AlertCircle className="h-4 w-4 text-gray-500" />;
+        return <AlertCircle className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
   const getStatusColor = (status: TaskStatus) => {
     switch (status) {
       case 'completed':
-        return 'bg-green-100 text-green-800';
+        return 'bg-status-completed-bg text-status-completed';
       case 'in_progress':
-        return 'bg-blue-100 text-blue-800';
+        return 'bg-status-progress-bg text-status-progress';
       case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
+        return 'bg-status-pending-bg text-status-pending';
       case 'cancelled':
-        return 'bg-red-100 text-red-800';
+        return 'bg-status-cancelled-bg text-status-cancelled';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-muted text-muted-foreground';
     }
   };
 
@@ -86,9 +86,9 @@ export function RequesterSidebar({ isOpen, onClose }: RequesterSidebarProps) {
         <ScrollArea className="flex-1 p-4">
           {/* Error Display */}
           {error && (
-            <Card className="mb-4 border-red-300 bg-red-50">
+            <Card className="mb-4 border-destructive/30 bg-status-cancelled-bg">
               <CardContent className="pt-4">
-                <p className="text-sm text-red-600">
+                <p className="text-sm text-destructive">
                   Error loading requests: {error.message}
                 </p>
                 <Button 
@@ -114,7 +114,7 @@ export function RequesterSidebar({ isOpen, onClose }: RequesterSidebarProps) {
               </CardHeader>
               <CardContent className="space-y-2">
                 {notifications.map((notification, index) => (
-                  <div key={index} className="p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded text-sm text-green-800 dark:text-green-200">
+                  <div key={index} className="p-2 rounded border-l-4 border-accent bg-primary/5 text-sm text-foreground">
                     {notification}
                   </div>
                 ))}

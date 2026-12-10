@@ -86,11 +86,27 @@ export function useDeleteEmployee() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { data, error } = await supabase.from('employees').delete().eq('id', id).select();
-      if (error) throw error;
-      if (!data || data.length === 0) {
-        throw new Error('Employee not found or not deleted.');
+      const { data, error } = await supabase.functions.invoke<{ success: boolean }>(
+        'delete-requester-account',
+        { body: { employeeId: id } },
+      );
+
+      if (error) {
+        if ('context' in error && error.context instanceof Response) {
+          const errorBody = await error.context.json().catch(() => null);
+          if (typeof errorBody?.error === 'string') {
+            throw new Error(errorBody.error);
+          }
+        }
+        if ('context' in error && error.context instanceof Error) {
+          throw new Error(
+            `Could not reach the account deletion function: ${error.context.message}. Confirm delete-requester-account is deployed to this Supabase project.`,
+          );
+        }
+        throw error;
       }
+
+      if (!data?.success) throw new Error('The requester account could not be deleted.');
       return id;
     },
     onMutate: async (id: string) => {

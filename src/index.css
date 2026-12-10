@@ -8,108 +8,120 @@
 
 @layer base {
   :root {
-    /* Deep Navy Theme - Professional & Trustworthy */
-    --background: 220 20% 97%;
-    --foreground: 222 47% 11%;
+    /* Brand palette: #006633 green (main), #ffffff white (secondary), #ffd800 yellow (accent) */
+    --brand-green: 150 100% 20%;
+    --brand-green-dark: 150 100% 13%;
+    --brand-yellow: 51 100% 50%;
+
+    --background: 150 25% 97%;
+    --foreground: 150 40% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 150 40% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 150 40% 10%;
 
-    /* Green Primary */
-    --primary: 150 100% 20%;
-    --primary-foreground: 210 40% 98%;
+    --primary: var(--brand-green);
+    --primary-foreground: 0 0% 100%;
 
-    /* Light Blue-Gray Secondary */
-    --secondary: 215 25% 94%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 0 0% 100%;
+    --secondary-foreground: var(--brand-green);
 
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;
+    --muted: 150 20% 94%;
+    --muted-foreground: 150 10% 38%;
 
-    /* Coral Accent */
-    --accent: 12 76% 61%;
-    --accent-foreground: 0 0% 100%;
+    /* Yellow is too light for white text, so accent text is dark green */
+    --accent: var(--brand-yellow);
+    --accent-foreground: var(--brand-green-dark);
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 352 98% 39%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 150 100% 20%;
+    --border: 150 18% 87%;
+    --input: 150 18% 82%;
+    --ring: var(--brand-green);
 
     --radius: 0.75rem;
 
     /* Status Colors */
-    --status-pending: 45 93% 47%;
-    --status-pending-bg: 45 93% 94%;
-    --status-progress: 217 91% 60%;
-    --status-progress-bg: 217 91% 95%;
-    --status-completed: 142 71% 45%;
-    --status-completed-bg: 142 71% 94%;
-    --status-cancelled: 0 84% 60%;
-    --status-cancelled-bg: 0 84% 95%;
+    --status-pending: 40 100% 30%;
+    --status-pending-bg: 51 100% 90%;
+    --status-progress: 210 80% 40%;
+    --status-progress-bg: 210 80% 94%;
+    --status-completed: var(--brand-green);
+    --status-completed-bg: 150 50% 92%;
+    --status-cancelled: 352 98% 39%;
+    --status-cancelled-bg: 352 90% 95%;
 
     /* Gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(150 100% 20%) 0%, hsl(150 70% 30%) 100%);
-    --gradient-accent: linear-gradient(135deg, hsl(12 76% 61%) 0%, hsl(25 95% 53%) 100%);
-    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(220 20% 98%) 100%);
+    --gradient-primary: linear-gradient(135deg, hsl(150 100% 20%) 0%, hsl(150 100% 13%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(51 100% 50%) 0%, hsl(45 100% 50%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(150 25% 98%) 100%);
 
-    /* Shadows */
-    --shadow-sm: 0 1px 2px 0 hsl(220 20% 10% / 0.05);
-    --shadow-md: 0 4px 6px -1px hsl(220 20% 10% / 0.1), 0 2px 4px -2px hsl(220 20% 10% / 0.1);
-    --shadow-lg: 0 10px 15px -3px hsl(220 20% 10% / 0.1), 0 4px 6px -4px hsl(220 20% 10% / 0.1);
-    --shadow-xl: 0 20px 25px -5px hsl(220 20% 10% / 0.1), 0 8px 10px -6px hsl(220 20% 10% / 0.1);
+    /* Shadows (green-tinted) */
+    --shadow-sm: 0 1px 2px 0 hsl(150 60% 10% / 0.06);
+    --shadow-md: 0 4px 10px -2px hsl(150 60% 10% / 0.08), 0 2px 4px -2px hsl(150 60% 10% / 0.06);
+    --shadow-lg: 0 12px 24px -6px hsl(150 60% 10% / 0.14), 0 4px 8px -4px hsl(150 60% 10% / 0.08);
+    --shadow-xl: 0 20px 32px -8px hsl(150 60% 10% / 0.18), 0 8px 12px -6px hsl(150 60% 10% / 0.1);
 
-    --sidebar-background: 222 47% 11%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 150 100% 20%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 47% 18%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 222 47% 25%;
-    --sidebar-ring: 150 100% 20%;
+    --sidebar-background: var(--brand-green);
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: var(--brand-yellow);
+    --sidebar-primary-foreground: var(--brand-green-dark);
+    --sidebar-accent: 150 100% 15%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 150 60% 28%;
+    --sidebar-ring: var(--brand-yellow);
   }
 
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
+    --background: 150 45% 5%;
+    --foreground: 0 0% 100%;
 
-    --card: 222 47% 9%;
-    --card-foreground: 210 40% 98%;
+    --card: 150 40% 8%;
+    --card-foreground: 0 0% 100%;
 
-    --popover: 222 47% 9%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 150 40% 8%;
+    --popover-foreground: 0 0% 100%;
 
-    --primary: 150 100% 20%;
-    --primary-foreground: 222 47% 11%;
+    /* Slightly lighter green so buttons stand out on the dark background */
+    --primary: 150 100% 26%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 222 47% 15%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 150 35% 12%;
+    --secondary-foreground: 0 0% 100%;
 
-    --muted: 222 47% 15%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 150 35% 12%;
+    --muted-foreground: 150 15% 70%;
 
-    --accent: 12 76% 61%;
-    --accent-foreground: 0 0% 100%;
+    --accent: var(--brand-yellow);
+    --accent-foreground: var(--brand-green-dark);
 
-    --destructive: 0 62% 30%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 352 85% 50%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 222 47% 18%;
-    --input: 222 47% 18%;
-    --ring: 150 100% 20%;
+    --border: 150 35% 16%;
+    --input: 150 35% 20%;
+    --ring: var(--brand-yellow);
 
-    --sidebar-background: 222 47% 6%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 150 100% 20%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 47% 12%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 222 47% 18%;
-    --sidebar-ring: 150 100% 20%;
+    --status-pending: 51 100% 50%;
+    --status-pending-bg: 51 100% 50% / 0.15;
+    --status-progress: 210 90% 65%;
+    --status-progress-bg: 210 90% 65% / 0.15;
+    --status-completed: 150 70% 45%;
+    --status-completed-bg: 150 70% 45% / 0.15;
+    --status-cancelled: 352 85% 60%;
+    --status-cancelled-bg: 352 85% 60% / 0.15;
+
+    --sidebar-background: 150 45% 7%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: var(--brand-yellow);
+    --sidebar-primary-foreground: var(--brand-green-dark);
+    --sidebar-accent: 150 40% 12%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 150 35% 16%;
+    --sidebar-ring: var(--brand-yellow);
   }
 }
 
@@ -145,6 +157,15 @@
   .glass-effect {
     @apply backdrop-blur-sm bg-card/80;
   }
+
+  .bg-brand-gradient {
+    background-image: var(--gradient-primary);
+  }
+
+  /* Thin yellow rule used under the green header and on top of key cards */
+  .brand-stripe {
+    background-image: linear-gradient(90deg, hsl(var(--brand-yellow)) 0%, hsl(var(--brand-yellow)) 70%, hsl(0 0% 100%) 100%);
+  }
 }
 
 /* Dark mode: Force all text to white */
@@ -168,6 +189,13 @@
 .dark .hover\:text-destructive:hover,
 .dark [class*="text-destructive"] {
   color: #ef4444 !important;
+}
+
+/* Dark mode: keep dark green text on yellow accent surfaces so it stays readable */
+.dark .bg-accent,
+.dark .bg-accent *,
+.dark .text-accent-foreground {
+  color: hsl(var(--brand-green-dark)) !important;
 }
 
 /* Dark mode: Status badge text white */

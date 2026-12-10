@@ -170,7 +170,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
   return (
     <div className="rounded-lg border overflow-hidden">
       <Table>
-        <TableHeader>
+        <TableHeader className="bg-primary/5">
           <TableRow className="bg-muted/50">
             <TableHead className="font-semibold">Task ID</TableHead>
             <TableHead className="font-semibold">Requester</TableHead>
@@ -217,7 +217,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
                     onValueChange={(value) => handleStatusChange(request.id, value as TaskStatus)}
                     disabled={request.status === 'completed'}
                   >
-                    <SelectTrigger className="w-[140px] h-8 border-0 p-0 focus:ring-0 bg-green-600 hover:bg-green-700 disabled:bg-green-600" disabled={request.status === 'completed'}>
+                    <SelectTrigger className="w-[140px] h-8 border-0 p-0 focus:ring-0 bg-transparent hover:opacity-80" disabled={request.status === 'completed'}>
                       <StatusBadge status={request.status} />
                     </SelectTrigger>
                     <SelectContent>

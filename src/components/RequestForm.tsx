@@ -384,7 +384,7 @@ export function RequestForm({ onSuccess }: RequestFormProps) {
                               if (range?.from && range?.to) {
                                 // Generate all dates between from and to
                                 const dates = [];
-                                let currentDate = new Date(range.from);
+                                const currentDate = new Date(range.from);
                                 while (currentDate <= range.to) {
                                   dates.push(new Date(currentDate));
                                   currentDate.setDate(currentDate.getDate() + 1);

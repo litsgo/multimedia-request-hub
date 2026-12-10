@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN_EMAIL, getDashboardRole, REQUESTS_VIEWER_EMAIL } from '@/lib/dashboard-access';
+import {
+  ADMIN_EMAIL,
+  getDashboardRole,
+  REQUESTS_VIEWER_EMAIL,
+  REQUESTS_VIEWER_REQUESTER_EMAIL,
+} from '@/lib/dashboard-access';
 
 describe('getDashboardRole', () => {
   it('grants the configured viewer email viewer access case-insensitively', () => {
@@ -12,6 +17,14 @@ describe('getDashboardRole', () => {
 
   it('does not elevate the viewer account if its metadata claims admin', () => {
     expect(getDashboardRole(REQUESTS_VIEWER_EMAIL, 'admin')).toBe('viewer');
+  });
+
+  it('grants the viewer-requester email view and request access case-insensitively', () => {
+    expect(getDashboardRole(REQUESTS_VIEWER_REQUESTER_EMAIL.toUpperCase())).toBe('viewer-requester');
+  });
+
+  it('does not elevate the viewer-requester account if its metadata claims admin', () => {
+    expect(getDashboardRole(REQUESTS_VIEWER_REQUESTER_EMAIL, 'admin')).toBe('viewer-requester');
   });
 
   it('sends other accounts to the requester area', () => {
