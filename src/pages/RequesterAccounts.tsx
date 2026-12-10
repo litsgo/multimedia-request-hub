@@ -54,11 +54,7 @@ const RequesterAccountsPage = () => {
         if (error) throw error;
         if (!active) return;
 
-        const role = user
-          ? getDashboardRole(user.email)
-          : localStorage.getItem('admin:authenticated') === 'true'
-            ? 'admin'
-            : 'requester';
+        const role = user ? getDashboardRole(user.email) : 'requester';
 
         if (role === 'admin') {
           setIsCheckingAccess(false);

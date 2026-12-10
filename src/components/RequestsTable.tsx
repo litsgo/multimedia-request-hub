@@ -105,7 +105,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
   const handleOutputFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
     if (file && file.size > MAX_REQUEST_OUTPUT_SIZE_BYTES) {
-      toast.error('Output files must be 50 MB or smaller.');
+      toast.error('Output files must be 1 GB or smaller.');
       event.target.value = '';
       setCompletionFile(null);
       return;
@@ -387,7 +387,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
               required
             />
             <p className="text-sm text-muted-foreground">
-              Maximum file size: 50 MB.
+              Maximum file size: 1 GB.
             </p>
             {!completionRequest?.employee.email ? (
               <p className="text-sm text-destructive">

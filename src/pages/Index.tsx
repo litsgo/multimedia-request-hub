@@ -63,7 +63,6 @@ const Index = () => {
       if (!active) return;
       if (!session?.user) return;
       if (loginEmailParam && session.user.email?.trim().toLowerCase() !== loginEmailParam.toLowerCase()) {
-        localStorage.removeItem('admin:authenticated');
         await supabase.auth.signOut();
         return;
       }
@@ -72,13 +71,11 @@ const Index = () => {
       const userRole = getDashboardRole(user.email);
 
       if (userRole === 'admin') {
-        localStorage.setItem('admin:authenticated', 'true');
         navigate('/admin', { replace: true });
         return;
       }
 
       if (userRole === 'viewer') {
-        localStorage.removeItem('admin:authenticated');
         navigate('/admin', { replace: true });
         return;
       }
@@ -160,11 +157,6 @@ const Index = () => {
         const userRole = getDashboardRole(data.user?.email ?? loginEmail);
         if (isRequesterRole(userRole) && data.user) {
           await syncRequesterAccountFromUser(data.user);
-        }
-        if (userRole === 'admin') {
-          localStorage.setItem('admin:authenticated', 'true');
-        } else {
-          localStorage.removeItem('admin:authenticated');
         }
         toast({
           title: 'Login Successful',

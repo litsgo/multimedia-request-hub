@@ -19,12 +19,10 @@ import type { RequestWithEmployee, TaskStatus, TaskType } from '@/types';
 import { toast } from 'sonner';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { ADMIN_EMAIL, getDashboardRole, type DashboardRole } from '@/lib/dashboard-access';
+import { getDashboardRole, type DashboardRole } from '@/lib/dashboard-access';
 import { describeLoginError } from '@/lib/login-errors';
 
 const Admin = () => {
-  const adminEmail = ADMIN_EMAIL;
-  const adminPassword = import.meta.env.VITE_ADMIN_PASSWORD ?? 'multimediabugemco@2025';
   const { data: requests = [], isLoading } = useRequests();
   const [dashboardRole, setDashboardRole] = useState<Exclude<DashboardRole, 'requester'> | null>(null);
   const [hasCheckedSession, setHasCheckedSession] = useState(false);
@@ -42,18 +40,11 @@ const Admin = () => {
 
         if (session?.user) {
           const role = getDashboardRole(session.user.email);
-          if (role === 'admin') {
-            localStorage.setItem('admin:authenticated', 'true');
-            setDashboardRole('admin');
-          } else if (role === 'viewer' || role === 'viewer-requester') {
-            localStorage.removeItem('admin:authenticated');
-            setDashboardRole(role);
-          } else {
-            localStorage.removeItem('admin:authenticated');
-            setDashboardRole(null);
-          }
+          setDashboardRole(role === 'requester' ? null : role);
         } else {
-          setDashboardRole(localStorage.getItem('admin:authenticated') === 'true' ? 'admin' : null);
+          // Admin actions (complete, set password, delete) need a real Supabase session,
+          // so without one the dashboard shows the login form.
+          setDashboardRole(null);
         }
       } catch (error) {
         toast.error(error instanceof Error ? error.message : 'Unable to verify dashboard access.');
@@ -188,14 +179,6 @@ const Admin = () => {
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    const completeLocalAdminLogin = () => {
-      localStorage.setItem('admin:authenticated', 'true');
-      setDashboardRole('admin');
-      setEmail('');
-      setPassword('');
-      toast.success('Logged in successfully.');
-    };
-
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (data.user) {
@@ -210,11 +193,6 @@ const Admin = () => {
           return;
         }
 
-        if (role === 'admin') {
-          localStorage.setItem('admin:authenticated', 'true');
-        } else {
-          localStorage.removeItem('admin:authenticated');
-        }
         setDashboardRole(role);
         setEmail('');
         setPassword('');
@@ -222,22 +200,13 @@ const Admin = () => {
         return;
       }
 
-      if (email === adminEmail && password === adminPassword) {
-        completeLocalAdminLogin();
-      } else {
-        toast.error(error ? await describeLoginError(error, email) : 'Invalid email or password.');
-      }
+      toast.error(error ? await describeLoginError(error, email) : 'Invalid email or password.');
     } catch (error) {
-      if (email === adminEmail && password === adminPassword) {
-        completeLocalAdminLogin();
-      } else {
-        toast.error(error instanceof Error ? error.message : 'Unable to sign in.');
-      }
+      toast.error(error instanceof Error ? error.message : 'Unable to sign in.');
     }
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('admin:authenticated');
     void supabase.auth.signOut();
     setDashboardRole(null);
     toast.success('Logged out.');

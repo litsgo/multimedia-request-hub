@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Request, RequestWithEmployee, TaskStatus, TaskType } from '@/types';
 import { ADMIN_EMAIL } from '@/lib/dashboard-access';
 
-export const MAX_REQUEST_OUTPUT_SIZE_BYTES = 50 * 1024 * 1024;
+export const MAX_REQUEST_OUTPUT_SIZE_BYTES = 1024 * 1024 * 1024;
 
 // crypto.randomUUID only exists on HTTPS/localhost pages; getRandomValues works everywhere,
 // e.g. when the site is opened over plain http on the local network.
@@ -104,7 +104,7 @@ export function useCompleteRequest() {
         throw new Error('Sign in with the admin Supabase account to email request outputs.');
       }
       if (file.size > MAX_REQUEST_OUTPUT_SIZE_BYTES) {
-        throw new Error('Output files must be 50 MB or smaller.');
+        throw new Error('Output files must be 1 GB or smaller.');
       }
 
       const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'output';
@@ -116,7 +116,16 @@ export function useCompleteRequest() {
           upsert: false,
         });
 
-      if (uploadError) throw uploadError;
+      if (uploadError) {
+        // Supabase's project-wide upload cap (50 MB on the Free plan) can be lower than
+        // MAX_REQUEST_OUTPUT_SIZE_BYTES; explain that instead of showing the raw storage error.
+        if (/maximum allowed size|too large|payload/i.test(uploadError.message)) {
+          throw new Error(
+            'This file is larger than the Supabase storage plan allows. The Free plan accepts files up to 50 MB; upgrade to Pro (and raise the Storage upload limit) to send files up to 1 GB.',
+          );
+        }
+        throw uploadError;
+      }
 
       const { data, error } = await supabase.functions.invoke('complete-request-with-output', {
         body: {
