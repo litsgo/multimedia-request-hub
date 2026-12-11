@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendSystemEmail } from '../_shared/system-email.ts';
-import { OUTPUT_BUCKET, OUTPUT_LINK_TTL_SECONDS, buildOutputEmail } from '../_shared/output-email.ts';
+import { MAX_COMPLETION_MESSAGE_LENGTH, OUTPUT_BUCKET, OUTPUT_LINK_TTL_SECONDS, buildOutputEmail } from '../_shared/output-email.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -54,7 +54,7 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Only admins can complete requests and send outputs.' }, 403);
   }
 
-  let body: { requestId?: unknown; outputPath?: unknown; outputName?: unknown };
+  let body: { requestId?: unknown; outputPath?: unknown; outputName?: unknown; message?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -64,6 +64,7 @@ Deno.serve(async (request) => {
   const requestId = typeof body.requestId === 'string' ? body.requestId : '';
   const outputPath = typeof body.outputPath === 'string' ? body.outputPath : '';
   const outputName = typeof body.outputName === 'string' ? body.outputName : '';
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
   const pathParts = outputPath.split('/');
 
   if (
@@ -72,7 +73,8 @@ Deno.serve(async (request) => {
     outputName.length > 255 ||
     pathParts.length !== 2 ||
     pathParts[0] !== requestId ||
-    pathParts[1].includes('..')
+    pathParts[1].includes('..') ||
+    message.length > MAX_COMPLETION_MESSAGE_LENGTH
   ) {
     return jsonResponse({ error: 'Request and output details are required.' }, 400);
   }
@@ -123,7 +125,13 @@ Deno.serve(async (request) => {
   const downloadUrl = signedOutput.signedUrl;
   const taskId = requestRecord.task_id;
   const requesterName = requestRecord.employee?.full_name ?? 'Requester';
-  const { subject, text: emailText, html: emailHtml } = buildOutputEmail({ requesterName, taskId, outputName, downloadUrl });
+  const { subject, text: emailText, html: emailHtml } = buildOutputEmail({
+    requesterName,
+    taskId,
+    outputName,
+    downloadUrl,
+    message,
+  });
 
   try {
     await sendSystemEmail({ to: recipientEmail, subject, text: emailText, html: emailHtml });
@@ -141,6 +149,7 @@ Deno.serve(async (request) => {
       status: 'completed',
       completion_output_path: outputPath,
       completion_output_name: outputName,
+      completion_message: message || null,
       completed_at: new Date().toISOString(),
     })
     .eq('id', requestId)

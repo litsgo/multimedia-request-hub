@@ -67,7 +67,7 @@ Deno.serve(async (request) => {
   });
   const { data: requestRecord, error: requestError } = await serviceClient
     .from('requests')
-    .select('id, task_id, status, completion_output_path, completion_output_name, employee:employees(full_name, email)')
+    .select('id, task_id, status, completion_output_path, completion_output_name, completion_message, employee:employees(full_name, email)')
     .eq('id', requestId)
     .maybeSingle();
 
@@ -102,6 +102,7 @@ Deno.serve(async (request) => {
     taskId: requestRecord.task_id,
     outputName,
     downloadUrl: signedOutput.signedUrl,
+    message: requestRecord.completion_message,
     resend: true,
   });
 

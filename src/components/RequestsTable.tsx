@@ -26,12 +26,15 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from './StatusBadge';
 import { ReqiDeliveryOverlay } from './ReqiDeliveryOverlay';
 import { ReqiTaskBriefing } from './ReqiTaskBriefing';
 import { ReqiConfirmDialog } from './ReqiConfirmDialog';
 import { TaskTypeBadge } from './TaskTypeBadge';
 import {
+  MAX_COMPLETION_MESSAGE_LENGTH,
   MAX_REQUEST_OUTPUT_SIZE_BYTES,
   useCompleteRequest,
   useUpdateRequestStatus,
@@ -78,6 +81,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
   const [deleteRequestId, setDeleteRequestId] = useState<string | null>(null);
   const [completionRequest, setCompletionRequest] = useState<RequestWithEmployee | null>(null);
   const [completionFile, setCompletionFile] = useState<File | null>(null);
+  const [completionMessage, setCompletionMessage] = useState('');
   const resendOutput = useResendOutputEmail();
   const [resendRequest, setResendRequest] = useState<RequestWithEmployee | null>(null);
 
@@ -102,6 +106,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
     if (newStatus === 'completed') {
       setCompletionRequest(request);
       setCompletionFile(null);
+      setCompletionMessage('');
       return;
     }
 
@@ -124,12 +129,14 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
       const result = await completeRequest.mutateAsync({
         requestId: completionRequest.id,
         file: completionFile,
+        message: completionMessage,
       });
       toast.success(`Output sent to ${result.recipientEmail}.`);
       setDelivered({ recipientEmail: result.recipientEmail, taskId: completionRequest.task_id });
       window.setTimeout(() => setDelivered(null), 3200);
       setCompletionRequest(null);
       setCompletionFile(null);
+      setCompletionMessage('');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to complete and email this request.');
     }
@@ -150,6 +157,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
     if (completeRequest.isPending) return;
     setCompletionRequest(null);
     setCompletionFile(null);
+    setCompletionMessage('');
   };
 
   const handleDeleteConfirm = async () => {
@@ -390,6 +398,12 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
                   <p className="break-words rounded-md bg-muted/60 p-3 text-sm text-foreground">{selectedRequest.dimension}</p>
                 </div>
               )}
+              {selectedRequest.completion_message && (
+                <div className="min-w-0">
+                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Message to Requester</h3>
+                  <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-md border-l-4 border-accent bg-primary/5 p-3 text-sm text-foreground">{selectedRequest.completion_message}</p>
+                </div>
+              )}
               {selectedRequest.notes && (
                 <div className="min-w-0">
                   <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notes</h3>
@@ -462,6 +476,21 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
             <p className="text-sm text-muted-foreground">
               Maximum file size: 1 GB.
             </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="request-completion-message">Message to the requester (optional)</Label>
+              <Textarea
+                id="request-completion-message"
+                value={completionMessage}
+                onChange={(event) => setCompletionMessage(event.target.value)}
+                maxLength={MAX_COMPLETION_MESSAGE_LENGTH}
+                rows={4}
+                placeholder="e.g. Here is your poster. Let us know if you need any changes."
+                disabled={completeRequest.isPending}
+              />
+              <p className="text-right text-xs text-muted-foreground">
+                {completionMessage.length}/{MAX_COMPLETION_MESSAGE_LENGTH}
+              </p>
+            </div>
             {!completionRequest?.employee.email ? (
               <p className="text-sm text-destructive">
                 Add a registered email to this requester account before completing the request.

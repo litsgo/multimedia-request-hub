@@ -268,6 +268,12 @@ export function RequesterSidebar({ isOpen, onClose }: RequesterSidebarProps) {
                           Completed: {format(new Date(request.completed_at), 'MMM dd, yyyy h:mm a')}
                         </div>
                       ) : null}
+                      {request.completion_message ? (
+                        <div className="mt-2 rounded-md border-l-4 border-accent bg-primary/5 p-2 text-xs text-foreground">
+                          <span className="font-semibold text-primary">Message from the Multimedia team:</span>
+                          <p className="mt-0.5 whitespace-pre-wrap break-words">{request.completion_message}</p>
+                        </div>
+                      ) : null}
                       {request.task_id && (
                         <div className="text-xs text-muted-foreground mt-1">
                           ID: {request.task_id}

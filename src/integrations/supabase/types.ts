@@ -132,6 +132,7 @@ export type Database = {
         Row: {
           created_at: string
           completed_at: string | null
+          completion_message: string | null
           completion_output_name: string | null
           completion_output_path: string | null
           date_requested: string
@@ -150,6 +151,7 @@ export type Database = {
         Insert: {
           created_at?: string
           completed_at?: string | null
+          completion_message?: string | null
           completion_output_name?: string | null
           completion_output_path?: string | null
           date_requested?: string
@@ -168,6 +170,7 @@ export type Database = {
         Update: {
           created_at?: string
           completed_at?: string | null
+          completion_message?: string | null
           completion_output_name?: string | null
           completion_output_path?: string | null
           date_requested?: string

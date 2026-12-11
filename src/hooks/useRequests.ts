@@ -4,6 +4,7 @@ import type { Request, RequestWithEmployee, TaskStatus, TaskType } from '@/types
 import { ADMIN_EMAIL } from '@/lib/dashboard-access';
 
 export const MAX_REQUEST_OUTPUT_SIZE_BYTES = 1024 * 1024 * 1024;
+export const MAX_COMPLETION_MESSAGE_LENGTH = 1000;
 
 // crypto.randomUUID only exists on HTTPS/localhost pages; getRandomValues works everywhere,
 // e.g. when the site is opened over plain http on the local network.
@@ -97,7 +98,7 @@ export function useCompleteRequest() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ requestId, file }: { requestId: string; file: File }) => {
+    mutationFn: async ({ requestId, file, message }: { requestId: string; file: File; message?: string }) => {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
@@ -105,6 +106,10 @@ export function useCompleteRequest() {
       }
       if (file.size > MAX_REQUEST_OUTPUT_SIZE_BYTES) {
         throw new Error('Output files must be 1 GB or smaller.');
+      }
+      const trimmedMessage = message?.trim() ?? '';
+      if (trimmedMessage.length > MAX_COMPLETION_MESSAGE_LENGTH) {
+        throw new Error(`Messages must be ${MAX_COMPLETION_MESSAGE_LENGTH} characters or fewer.`);
       }
 
       const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'output';
@@ -132,6 +137,7 @@ export function useCompleteRequest() {
           requestId,
           outputPath,
           outputName: file.name,
+          message: trimmedMessage,
         },
       });
 
