@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { MarketingBackdrop } from '@/components/MarketingBackdrop';
+import { BuildingBackdrop } from '@/components/BuildingBackdrop';
 import { RequestFlowAnimation } from '@/components/RequestFlowAnimation';
 import { RequestMascot } from '@/components/RequestMascot';
 import { TermsAgreement } from '@/components/TermsAgreement';
@@ -504,7 +505,8 @@ const Index = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative isolate min-h-screen bg-background">
+      <BuildingBackdrop />
       <Header />
       <main className="relative isolate container mx-auto px-4 py-12 sm:px-6 lg:px-8">
         <MarketingBackdrop />
