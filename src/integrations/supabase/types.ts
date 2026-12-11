@@ -79,6 +79,12 @@ export type Database = {
       }
       request_deletion_logs: {
         Row: {
+          completed_at: string | null
+          completion_message: string | null
+          completion_outputs: Json | null
+          dimension: string | null
+          employee_id: string | null
+          notes: string | null
           date_requested: string | null
           deleted_at: string
           deleted_by_email: string | null
@@ -95,6 +101,12 @@ export type Database = {
           task_type: string | null
         }
         Insert: {
+          completed_at?: string | null
+          completion_message?: string | null
+          completion_outputs?: Json | null
+          dimension?: string | null
+          employee_id?: string | null
+          notes?: string | null
           date_requested?: string | null
           deleted_at?: string
           deleted_by_email?: string | null
@@ -111,6 +123,12 @@ export type Database = {
           task_type?: string | null
         }
         Update: {
+          completed_at?: string | null
+          completion_message?: string | null
+          completion_outputs?: Json | null
+          dimension?: string | null
+          employee_id?: string | null
+          notes?: string | null
           date_requested?: string | null
           deleted_at?: string
           deleted_by_email?: string | null

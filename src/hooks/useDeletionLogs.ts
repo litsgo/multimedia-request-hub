@@ -21,3 +21,35 @@ export function useDeletionLogs(enabled = true) {
     },
   });
 }
+
+// The signed-in requester's own deleted requests, for the History tab in My Requests.
+// Filtered to their employee record here as well as by the database, so the admin (who can
+// read every log entry) only ever sees their own.
+export function useMyDeletedRequests(enabled = true) {
+  return useQuery({
+    queryKey: ['my-deleted-requests'],
+    enabled,
+    queryFn: async (): Promise<RequestDeletionLog[]> => {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user?.email) return [];
+
+      const { data: employees, error: employeeError } = await supabase
+        .from('employees')
+        .select('id')
+        .ilike('email', user.email);
+      if (employeeError) throw employeeError;
+      const employeeIds = (employees ?? []).map((employee) => employee.id);
+      if (employeeIds.length === 0) return [];
+
+      const { data, error } = await supabase
+        .from('request_deletion_logs')
+        .select('*')
+        .in('employee_id', employeeIds)
+        .order('deleted_at', { ascending: false });
+
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}

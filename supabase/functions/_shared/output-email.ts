@@ -5,6 +5,10 @@ export const OUTPUT_LINK_TTL_SECONDS = 30 * 24 * 60 * 60;
 export const MAX_COMPLETION_MESSAGE_LENGTH = 1000;
 export const MAX_OUTPUT_FILES = 10;
 
+// Photo/Documentation requests (stored as video_editing) are completed without an
+// output file; the requester is only told the task is done.
+export const NO_OUTPUT_TASK_TYPES = ['video_editing'];
+
 export interface OutputFile {
   path: string;
   name: string;
@@ -44,6 +48,30 @@ export function buildOutputEmail({
   resend?: boolean;
 }) {
   const note = message?.trim();
+  const noteHtml = note
+    ? `<strong>Message from the Multimedia team:</strong><br><span style="display:block;margin-top:6px;padding:12px 14px;border-left:4px solid #ffd800;background:#f3f8f5;border-radius:6px;">${escapeHtml(note).replace(/\r?\n/g, '<br>')}</span>`
+    : null;
+
+  if (files.length === 0) {
+    const subject = `Completed multimedia request ${taskId}`;
+    const text = [
+      `Hello ${requesterName},`,
+      '',
+      `Your multimedia request ${taskId} has been marked as complete.`,
+      ...(note ? ['', 'Message from the Multimedia team:', note] : []),
+    ].join('\n');
+    const html = renderSystemEmail({
+      title: subject,
+      greetingName: requesterName,
+      bodyHtml: [
+        `Your multimedia request <strong>${escapeHtml(taskId)}</strong> has been marked as complete.`,
+        ...(noteHtml ? [noteHtml] : []),
+      ],
+      closingHtml: 'Thank you for using the Multimedia Request Hub.',
+    });
+    return { subject, text, html };
+  }
+
   const single = files.length === 1 ? files[0] : null;
   const subject = `${resend ? 'Resent: ' : ''}Completed multimedia request ${taskId}`;
   const linkWord = single ? 'link' : 'links';
@@ -76,11 +104,7 @@ export function buildOutputEmail({
       resend
         ? `Here ${single ? 'is a fresh download link' : 'are fresh download links'} for your completed multimedia request <strong>${escapeHtml(taskId)}</strong>.`
         : `Your multimedia request <strong>${escapeHtml(taskId)}</strong> has been completed.`,
-      ...(note
-        ? [
-          `<strong>Message from the Multimedia team:</strong><br><span style="display:block;margin-top:6px;padding:12px 14px;border-left:4px solid #ffd800;background:#f3f8f5;border-radius:6px;">${escapeHtml(note).replace(/\r?\n/g, '<br>')}</span>`,
-        ]
-        : []),
+      ...(noteHtml ? [noteHtml] : []),
       fileListHtml,
     ],
     button: single ? { label: 'Download your output', url: single.downloadUrl } : undefined,

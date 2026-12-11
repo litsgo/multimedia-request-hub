@@ -95,17 +95,33 @@ export function useUpdateRequestStatus() {
   });
 }
 
+export type CompletionProgress =
+  | { phase: 'uploading'; fileIndex: number; fileCount: number; fileName: string }
+  | { phase: 'emailing'; fileCount: number };
+
 export function useCompleteRequest() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ requestId, files, message }: { requestId: string; files: File[]; message?: string }) => {
+    mutationFn: async ({
+      requestId,
+      files,
+      requiresFiles = true,
+      message,
+      onProgress,
+    }: {
+      requestId: string;
+      files: File[];
+      requiresFiles?: boolean;
+      message?: string;
+      onProgress?: (progress: CompletionProgress) => void;
+    }) => {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
         throw new Error('Sign in with the admin Supabase account to email request outputs.');
       }
-      if (files.length === 0) {
+      if (requiresFiles && files.length === 0) {
         throw new Error('Attach at least one output file.');
       }
       if (files.length > MAX_OUTPUT_FILES) {
@@ -126,7 +142,8 @@ export function useCompleteRequest() {
         }
       };
 
-      for (const file of files) {
+      for (const [fileIndex, file] of files.entries()) {
+        onProgress?.({ phase: 'uploading', fileIndex, fileCount: files.length, fileName: file.name });
         const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'output';
         const outputPath = `${requestId}/${randomId()}-${safeFileName}`;
         const { error: uploadError } = await supabase.storage
@@ -150,6 +167,7 @@ export function useCompleteRequest() {
         uploaded.push({ path: outputPath, name: file.name });
       }
 
+      onProgress?.({ phase: 'emailing', fileCount: files.length });
       const { data, error } = await supabase.functions.invoke('complete-request-with-output', {
         body: {
           requestId,
@@ -203,6 +221,7 @@ export function useDeleteRequest() {
       queryClient.invalidateQueries({ queryKey: ['requests'] });
       queryClient.invalidateQueries({ queryKey: ['user-requests'] });
       queryClient.invalidateQueries({ queryKey: ['request-deletion-logs'] });
+      queryClient.invalidateQueries({ queryKey: ['my-deleted-requests'] });
     },
   });
 }

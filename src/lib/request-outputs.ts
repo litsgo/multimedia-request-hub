@@ -1,4 +1,10 @@
-import type { Request } from '@/types';
+import type { Request, TaskType } from '@/types';
+
+// Photo/Documentation requests (stored as video_editing) are completed without an output
+// file. Keep in sync with NO_OUTPUT_TASK_TYPES in supabase/functions/_shared/output-email.ts.
+export function taskNeedsOutputFile(taskType: TaskType): boolean {
+  return taskType !== 'video_editing';
+}
 
 export interface RequestOutputFile {
   path: string;

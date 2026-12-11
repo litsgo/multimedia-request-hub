@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import { format } from 'date-fns';
-import { Eye, FileText, Mail, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Eye, FileText, Mail, Trash2, X } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -38,6 +38,7 @@ import {
   MAX_OUTPUT_FILES,
   MAX_REQUEST_OUTPUT_SIZE_BYTES,
   useCompleteRequest,
+  type CompletionProgress,
   useUpdateRequestStatus,
   useDeleteRequest,
   useResendOutputEmail,
@@ -45,7 +46,7 @@ import {
 import type { RequestWithEmployee, TaskStatus } from '@/types';
 import { STATUS_LABELS, TASK_TYPE_LABELS } from '@/types';
 import { getCompletionTiming } from '@/lib/completion';
-import { getRequestOutputs } from '@/lib/request-outputs';
+import { getRequestOutputs, taskNeedsOutputFile } from '@/lib/request-outputs';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
@@ -97,6 +98,8 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
   const [completionRequest, setCompletionRequest] = useState<RequestWithEmployee | null>(null);
   const [completionFiles, setCompletionFiles] = useState<File[]>([]);
   const [completionMessage, setCompletionMessage] = useState('');
+  const [completionProgress, setCompletionProgress] = useState<CompletionProgress | null>(null);
+  const completionNeedsFiles = completionRequest ? taskNeedsOutputFile(completionRequest.task_type) : true;
   const resendOutput = useResendOutputEmail();
   const [resendRequest, setResendRequest] = useState<RequestWithEmployee | null>(null);
 
@@ -112,7 +115,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
     }
   };
 
-  const [delivered, setDelivered] = useState<{ recipientEmail: string; taskId: string } | null>(null);
+  const [delivered, setDelivered] = useState<{ recipientEmail: string; taskId: string; fileCount: number } | null>(null);
 
   const handleStatusChange = async (requestId: string, newStatus: TaskStatus) => {
     const request = requests.find((r) => r.id === requestId);
@@ -133,7 +136,7 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
   };
 
   const handleCompleteRequest = async () => {
-    if (!completionRequest || completionFiles.length === 0) return;
+    if (!completionRequest || (completionNeedsFiles && completionFiles.length === 0)) return;
     const recipientEmail = completionRequest.employee.email;
     if (!recipientEmail) {
       toast.error('The requester does not have a registered email address.');
@@ -143,17 +146,29 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
     try {
       const result = await completeRequest.mutateAsync({
         requestId: completionRequest.id,
-        files: completionFiles,
+        files: completionNeedsFiles ? completionFiles : [],
+        requiresFiles: completionNeedsFiles,
         message: completionMessage,
+        onProgress: setCompletionProgress,
       });
-      toast.success(`Output sent to ${result.recipientEmail}.`);
-      setDelivered({ recipientEmail: result.recipientEmail, taskId: completionRequest.task_id });
+      toast.success(
+        completionNeedsFiles
+          ? `Output sent to ${result.recipientEmail}.`
+          : `${completionRequest.task_id} marked complete. ${result.recipientEmail} was notified.`,
+      );
+      setDelivered({
+        recipientEmail: result.recipientEmail,
+        taskId: completionRequest.task_id,
+        fileCount: completionNeedsFiles ? completionFiles.length : 0,
+      });
       window.setTimeout(() => setDelivered(null), 3200);
       setCompletionRequest(null);
       setCompletionFiles([]);
       setCompletionMessage('');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to complete and email this request.');
+    } finally {
+      setCompletionProgress(null);
     }
   };
 
@@ -496,46 +511,59 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
           <DialogHeader>
             <DialogTitle>Complete request</DialogTitle>
             <DialogDescription>
-              Attach the finished output files. Private download links will be emailed to{' '}
-              {completionRequest?.employee.email || 'the requester'} and expire after 30 days.
+              {completionNeedsFiles ? (
+                <>
+                  Attach the finished output files. Private download links will be emailed to{' '}
+                  {completionRequest?.employee.email || 'the requester'} and expire after 30 days.
+                </>
+              ) : (
+                <>
+                  Photo/Documentation requests don't need an output file. Reqi will email{' '}
+                  {completionRequest?.employee.email || 'the requester'} that the task is complete.
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <Input
-              id="request-completion-output"
-              type="file"
-              multiple
-              onChange={handleOutputFileChange}
-              disabled={completeRequest.isPending || completionFiles.length >= MAX_OUTPUT_FILES}
-              aria-label="Attach completed request outputs"
-            />
-            <p className="text-sm text-muted-foreground">
-              Pick several files at once, or add more one at a time. Up to {MAX_OUTPUT_FILES} files, 1 GB each.
-            </p>
-            {completionFiles.length > 0 ? (
-              <ul className="max-h-40 space-y-1.5 overflow-y-auto" aria-label="Files to send">
-                {completionFiles.map((file, index) => (
-                  <li
-                    key={`${file.name}-${file.size}-${file.lastModified}`}
-                    className="flex items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-sm"
-                  >
-                    <FileText className="h-4 w-4 shrink-0 text-primary" />
-                    <span className="min-w-0 flex-1 truncate" title={file.name}>{file.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{formatFileSize(file.size)}</span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6 shrink-0"
-                      onClick={() => removeCompletionFile(index)}
-                      disabled={completeRequest.isPending}
-                      aria-label={`Remove ${file.name}`}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+            {completionNeedsFiles ? (
+              <>
+                <Input
+                  id="request-completion-output"
+                  type="file"
+                  multiple
+                  onChange={handleOutputFileChange}
+                  disabled={completeRequest.isPending || completionFiles.length >= MAX_OUTPUT_FILES}
+                  aria-label="Attach completed request outputs"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Pick several files at once, or add more one at a time. Up to {MAX_OUTPUT_FILES} files, 1 GB each.
+                </p>
+                {completionFiles.length > 0 ? (
+                  <ul className="max-h-40 space-y-1.5 overflow-y-auto" aria-label="Files to send">
+                    {completionFiles.map((file, index) => (
+                      <li
+                        key={`${file.name}-${file.size}-${file.lastModified}`}
+                        className="flex items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-sm"
+                      >
+                        <FileText className="h-4 w-4 shrink-0 text-primary" />
+                        <span className="min-w-0 flex-1 truncate" title={file.name}>{file.name}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{formatFileSize(file.size)}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 shrink-0"
+                          onClick={() => removeCompletionFile(index)}
+                          disabled={completeRequest.isPending}
+                          aria-label={`Remove ${file.name}`}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
             ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="request-completion-message">Message to the requester (optional)</Label>
@@ -545,7 +573,11 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
                 onChange={(event) => setCompletionMessage(event.target.value)}
                 maxLength={MAX_COMPLETION_MESSAGE_LENGTH}
                 rows={4}
-                placeholder="e.g. Here is your poster. Let us know if you need any changes."
+                placeholder={
+                  completionNeedsFiles
+                    ? 'e.g. Here is your poster. Let us know if you need any changes.'
+                    : 'e.g. The photos from the event are on the shared drive.'
+                }
                 disabled={completeRequest.isPending}
               />
               <p className="text-right text-xs text-muted-foreground">
@@ -569,12 +601,21 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
             <Button
               onClick={handleCompleteRequest}
               disabled={
-                completionFiles.length === 0 ||
+                (completionNeedsFiles && completionFiles.length === 0) ||
                 !completionRequest?.employee.email ||
                 completeRequest.isPending
               }
             >
-              {completeRequest.isPending
+              {!completionNeedsFiles ? (
+                completeRequest.isPending ? (
+                  'Completing...'
+                ) : (
+                  <>
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                    Task Complete
+                  </>
+                )
+              ) : completeRequest.isPending
                 ? `Sending ${completionFiles.length === 1 ? 'output' : 'outputs'}...`
                 : completionFiles.length > 1
                   ? `Complete and send ${completionFiles.length} files`
@@ -589,9 +630,16 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
           state="sending"
           recipientEmail={completionRequest?.employee.email}
           taskId={completionRequest?.task_id}
+          progress={completionProgress}
+          fileCount={completionNeedsFiles ? completionFiles.length : 0}
         />
       ) : delivered ? (
-        <ReqiDeliveryOverlay state="delivered" recipientEmail={delivered.recipientEmail} taskId={delivered.taskId} />
+        <ReqiDeliveryOverlay
+          state="delivered"
+          recipientEmail={delivered.recipientEmail}
+          taskId={delivered.taskId}
+          fileCount={delivered.fileCount}
+        />
       ) : null}
 
       <ReqiConfirmDialog

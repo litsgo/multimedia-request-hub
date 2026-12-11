@@ -3,6 +3,7 @@ import { sendSystemEmail } from '../_shared/system-email.ts';
 import {
   MAX_COMPLETION_MESSAGE_LENGTH,
   MAX_OUTPUT_FILES,
+  NO_OUTPUT_TASK_TYPES,
   OUTPUT_BUCKET,
   OUTPUT_LINK_TTL_SECONDS,
   type OutputFile,
@@ -94,7 +95,6 @@ Deno.serve(async (request) => {
 
   if (
     !requestId ||
-    outputs.length === 0 ||
     outputs.length > MAX_OUTPUT_FILES ||
     !outputs.every(isValidOutput) ||
     message.length > MAX_COMPLETION_MESSAGE_LENGTH
@@ -107,13 +107,14 @@ Deno.serve(async (request) => {
   });
 
   const removeOutputs = async () => {
+    if (outputs.length === 0) return;
     const { error } = await serviceClient.storage.from(OUTPUT_BUCKET).remove(outputs.map((output) => output.path));
     if (error) console.error('Unable to remove unused request outputs:', error.message);
   };
 
   const { data: requestRecord, error: requestError } = await serviceClient
     .from('requests')
-    .select('id, task_id, status, employee:employees(full_name, email)')
+    .select('id, task_id, task_type, status, employee:employees(full_name, email)')
     .eq('id', requestId)
     .maybeSingle();
 
@@ -128,6 +129,10 @@ Deno.serve(async (request) => {
   if (requestRecord.status === 'completed') {
     await removeOutputs();
     return jsonResponse({ error: 'This request is already completed.' }, 409);
+  }
+
+  if (outputs.length === 0 && !NO_OUTPUT_TASK_TYPES.includes(requestRecord.task_type)) {
+    return jsonResponse({ error: 'Attach at least one output file to complete this request.' }, 400);
   }
 
   const recipientEmail = requestRecord.employee?.email;
@@ -170,9 +175,9 @@ Deno.serve(async (request) => {
     .from('requests')
     .update({
       status: 'completed',
-      completion_outputs: outputs,
-      completion_output_path: outputs[0].path,
-      completion_output_name: outputs[0].name,
+      completion_outputs: outputs.length > 0 ? outputs : null,
+      completion_output_path: outputs[0]?.path ?? null,
+      completion_output_name: outputs[0]?.name ?? null,
       completion_message: message || null,
       completed_at: new Date().toISOString(),
     })

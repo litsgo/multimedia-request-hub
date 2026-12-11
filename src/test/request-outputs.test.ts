@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getRequestOutputs } from '@/lib/request-outputs';
+import { getRequestOutputs, taskNeedsOutputFile } from '@/lib/request-outputs';
 
 describe('getRequestOutputs', () => {
   it('returns every file from completion_outputs', () => {
@@ -28,5 +28,17 @@ describe('getRequestOutputs', () => {
     expect(
       getRequestOutputs({ completion_outputs: null, completion_output_path: null, completion_output_name: null }),
     ).toEqual([]);
+  });
+});
+
+describe('taskNeedsOutputFile', () => {
+  it('lets Photo/Documentation requests complete without a file', () => {
+    expect(taskNeedsOutputFile('video_editing')).toBe(false);
+  });
+
+  it('requires a file for every other task type', () => {
+    for (const taskType of ['tarpaulin_design', 'poster_layout', 'social_media_content', 'other'] as const) {
+      expect(taskNeedsOutputFile(taskType)).toBe(true);
+    }
   });
 });

@@ -409,9 +409,24 @@
 }
 
 .delivery-envelope { animation: envelope-fly 1.6s ease-in infinite; }
+.delivery-file { animation: file-carry 1.4s ease-in-out infinite; }
+.delivery-progress { background-size: 200% 100%; animation: progress-shimmer 1.6s linear infinite; }
 .delivery-confetti { animation: confetti-fall 2.2s ease-in forwards; }
 .delivery-pop { animation: pop-in 0.45s ease-out both; }
 .delivery-dot { animation: dot-pulse 1.2s ease-in-out infinite; }
+
+/* Completing a request: a file hops into Reqi's hands while the outputs upload */
+@keyframes file-carry {
+  0% { transform: translate(-10px, 12px) rotate(-12deg); opacity: 0; }
+  30% { opacity: 1; }
+  60% { transform: translate(18px, -8px) rotate(6deg); opacity: 1; }
+  100% { transform: translate(34px, 0) rotate(0deg); opacity: 0; }
+}
+
+@keyframes progress-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
 
 /* Task Details: Reqi slides in, then the details appear one after another */
 @keyframes reqi-slide-in {
@@ -492,6 +507,8 @@
   .reqi-slide-in,
   .reqi-reveal > *,
   .delivery-envelope,
+  .delivery-file,
+  .delivery-progress,
   .delivery-confetti,
   .delivery-dot,
   .mascot-celebrate .mascot-bob,
