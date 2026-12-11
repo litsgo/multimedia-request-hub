@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { MarketingBackdrop } from '@/components/MarketingBackdrop';
 import { BuildingBackdrop } from '@/components/BuildingBackdrop';
+import { Footer } from '@/components/Footer';
 import { RequestFlowAnimation } from '@/components/RequestFlowAnimation';
 import { RequestMascot } from '@/components/RequestMascot';
 import { TermsAgreement } from '@/components/TermsAgreement';
@@ -505,10 +506,10 @@ const Index = () => {
   }
 
   return (
-    <div className="relative isolate min-h-screen bg-background">
+    <div className="relative isolate flex min-h-screen flex-col bg-background">
       <BuildingBackdrop />
       <Header />
-      <main className="relative isolate container mx-auto px-4 py-12 sm:px-6 lg:px-8">
+      <main className="relative isolate container mx-auto flex-1 px-4 py-12 sm:px-6 lg:px-8">
         <MarketingBackdrop />
         <div className="mx-auto max-w-4xl">
           <div className="mx-auto mb-8 max-w-md text-center animate-fade-in">
@@ -764,6 +765,7 @@ const Index = () => {
           </div>
         </div>
       </main>
+      <Footer />
     </div>
   );
 };
