@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { escapeHtml, renderSystemEmail, sendSystemEmail } from '../_shared/system-email.ts';
+import { sendSystemEmail } from '../_shared/system-email.ts';
+import { OUTPUT_BUCKET, OUTPUT_LINK_TTL_SECONDS, buildOutputEmail } from '../_shared/output-email.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -7,8 +8,6 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const OUTPUT_BUCKET = 'request-outputs';
-const OUTPUT_LINK_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -124,24 +123,7 @@ Deno.serve(async (request) => {
   const downloadUrl = signedOutput.signedUrl;
   const taskId = requestRecord.task_id;
   const requesterName = requestRecord.employee?.full_name ?? 'Requester';
-  const subject = `Completed multimedia request ${taskId}`;
-  const emailText = [
-    `Hello ${requesterName},`,
-    '',
-    `Your multimedia request ${taskId} has been completed.`,
-    `Output: ${outputName}`,
-    `Download it within 30 days: ${downloadUrl}`,
-  ].join('\n');
-  const emailHtml = renderSystemEmail({
-    title: subject,
-    greetingName: requesterName,
-    bodyHtml: [
-      `Your multimedia request <strong>${escapeHtml(taskId)}</strong> has been completed.`,
-      `Output: <strong>${escapeHtml(outputName)}</strong>`,
-    ],
-    button: { label: 'Download your output', url: downloadUrl },
-    closingHtml: 'This private download link expires in 30 days. Save the file to keep a copy.',
-  });
+  const { subject, text: emailText, html: emailHtml } = buildOutputEmail({ requesterName, taskId, outputName, downloadUrl });
 
   try {
     await sendSystemEmail({ to: recipientEmail, subject, text: emailText, html: emailHtml });

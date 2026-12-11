@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import { format } from 'date-fns';
-import { Eye, Trash2 } from 'lucide-react';
+import { Eye, Mail, Trash2 } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -36,6 +36,7 @@ import {
   useCompleteRequest,
   useUpdateRequestStatus,
   useDeleteRequest,
+  useResendOutputEmail,
 } from '@/hooks/useRequests';
 import type { RequestWithEmployee, TaskStatus } from '@/types';
 import { STATUS_LABELS, TASK_TYPE_LABELS } from '@/types';
@@ -77,6 +78,21 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
   const [deleteRequestId, setDeleteRequestId] = useState<string | null>(null);
   const [completionRequest, setCompletionRequest] = useState<RequestWithEmployee | null>(null);
   const [completionFile, setCompletionFile] = useState<File | null>(null);
+  const resendOutput = useResendOutputEmail();
+  const [resendRequest, setResendRequest] = useState<RequestWithEmployee | null>(null);
+
+  const confirmResend = async () => {
+    if (!resendRequest) return;
+    try {
+      const result = await resendOutput.mutateAsync(resendRequest.id);
+      toast.success(`Output for ${resendRequest.task_id} sent again to ${result.recipientEmail}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to resend the output email.');
+    } finally {
+      setResendRequest(null);
+    }
+  };
+
   const [delivered, setDelivered] = useState<{ recipientEmail: string; taskId: string } | null>(null);
 
   const handleStatusChange = async (requestId: string, newStatus: TaskStatus) => {
@@ -345,6 +361,23 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
                       <span className="text-muted-foreground">Not completed yet</span>
                     )}
                   </dd>
+                  {!readOnly && selectedRequest.status === 'completed' && selectedRequest.completion_output_path ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="action-btn gap-2"
+                        onClick={() => setResendRequest(selectedRequest)}
+                      >
+                        <Mail className="h-4 w-4" />
+                        Resend output email
+                      </Button>
+                      <span className="text-xs text-muted-foreground">
+                        Output: {selectedRequest.completion_output_name ?? 'file'}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
               </dl>
               <div className="min-w-0">
@@ -466,6 +499,25 @@ export function RequestsTable({ requests, isLoading, readOnly = false }: Request
       ) : delivered ? (
         <ReqiDeliveryOverlay state="delivered" recipientEmail={delivered.recipientEmail} taskId={delivered.taskId} />
       ) : null}
+
+      <ReqiConfirmDialog
+        open={Boolean(resendRequest)}
+        onOpenChange={(open) => {
+          if (!open && !resendOutput.isPending) setResendRequest(null);
+        }}
+        pending={resendOutput.isPending}
+        bubble="Want me to send the download link again?"
+        title={`Resend the output for ${resendRequest?.task_id ?? 'this request'}?`}
+        description={
+          resendRequest
+            ? `Reqi will email a fresh 30-day download link for "${resendRequest.completion_output_name ?? 'the output'}" to ${resendRequest.employee.email ?? 'the requester'}. Ask them to check their Spam and Promotions folders too.`
+            : ''
+        }
+        cancelLabel="Not now"
+        confirmLabel="Yes, resend it"
+        pendingLabel="Sending..."
+        onConfirm={() => void confirmResend()}
+      />
 
       <ReqiConfirmDialog
         open={!!deleteRequestId}

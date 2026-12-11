@@ -278,3 +278,32 @@ export function useUserRequests() {
     },
   });
 }
+
+// Admin: email a completed request's output to the requester again with a fresh 30-day link.
+export function useResendOutputEmail() {
+  return useMutation({
+    mutationFn: async (requestId: string): Promise<{ recipientEmail: string }> => {
+      const { data, error } = await supabase.functions.invoke<{ success: boolean; recipientEmail?: string }>(
+        'resend-output-email',
+        { body: { requestId } },
+      );
+
+      if (error) {
+        if ('context' in error && error.context instanceof Response) {
+          const errorBody = await error.context.json().catch(() => null);
+          if (typeof errorBody?.error === 'string') throw new Error(errorBody.error);
+        }
+        if ('context' in error && error.context instanceof Error) {
+          throw new Error(
+            `Could not reach the resend service: ${error.context.message}. Confirm resend-output-email is deployed.`,
+          );
+        }
+        throw error;
+      }
+      if (!data?.success || typeof data.recipientEmail !== 'string') {
+        throw new Error('The output email could not be resent.');
+      }
+      return { recipientEmail: data.recipientEmail };
+    },
+  });
+}
