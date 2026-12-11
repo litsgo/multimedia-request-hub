@@ -5,6 +5,7 @@ import { ADMIN_EMAIL } from '@/lib/dashboard-access';
 
 export const MAX_REQUEST_OUTPUT_SIZE_BYTES = 1024 * 1024 * 1024;
 export const MAX_COMPLETION_MESSAGE_LENGTH = 1000;
+export const MAX_OUTPUT_FILES = 10;
 
 // crypto.randomUUID only exists on HTTPS/localhost pages; getRandomValues works everywhere,
 // e.g. when the site is opened over plain http on the local network.
@@ -98,13 +99,19 @@ export function useCompleteRequest() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ requestId, file, message }: { requestId: string; file: File; message?: string }) => {
+    mutationFn: async ({ requestId, files, message }: { requestId: string; files: File[]; message?: string }) => {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (user?.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
         throw new Error('Sign in with the admin Supabase account to email request outputs.');
       }
-      if (file.size > MAX_REQUEST_OUTPUT_SIZE_BYTES) {
+      if (files.length === 0) {
+        throw new Error('Attach at least one output file.');
+      }
+      if (files.length > MAX_OUTPUT_FILES) {
+        throw new Error(`Attach up to ${MAX_OUTPUT_FILES} output files.`);
+      }
+      if (files.some((file) => file.size > MAX_REQUEST_OUTPUT_SIZE_BYTES)) {
         throw new Error('Output files must be 1 GB or smaller.');
       }
       const trimmedMessage = message?.trim() ?? '';
@@ -112,31 +119,41 @@ export function useCompleteRequest() {
         throw new Error(`Messages must be ${MAX_COMPLETION_MESSAGE_LENGTH} characters or fewer.`);
       }
 
-      const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'output';
-      const outputPath = `${requestId}/${randomId()}-${safeFileName}`;
-      const { error: uploadError } = await supabase.storage
-        .from('request-outputs')
-        .upload(outputPath, file, {
-          contentType: file.type || 'application/octet-stream',
-          upsert: false,
-        });
-
-      if (uploadError) {
-        // Supabase's project-wide upload cap (50 MB on the Free plan) can be lower than
-        // MAX_REQUEST_OUTPUT_SIZE_BYTES; explain that instead of showing the raw storage error.
-        if (/maximum allowed size|too large|payload/i.test(uploadError.message)) {
-          throw new Error(
-            'This file is larger than the Supabase storage plan allows. The Free plan accepts files up to 50 MB; upgrade to Pro (and raise the Storage upload limit) to send files up to 1 GB.',
-          );
+      const uploaded: { path: string; name: string }[] = [];
+      const removeUploaded = async () => {
+        if (uploaded.length > 0) {
+          await supabase.storage.from('request-outputs').remove(uploaded.map((output) => output.path));
         }
-        throw uploadError;
+      };
+
+      for (const file of files) {
+        const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'output';
+        const outputPath = `${requestId}/${randomId()}-${safeFileName}`;
+        const { error: uploadError } = await supabase.storage
+          .from('request-outputs')
+          .upload(outputPath, file, {
+            contentType: file.type || 'application/octet-stream',
+            upsert: false,
+          });
+
+        if (uploadError) {
+          await removeUploaded();
+          // Supabase's project-wide upload cap (50 MB on the Free plan) can be lower than
+          // MAX_REQUEST_OUTPUT_SIZE_BYTES; explain that instead of showing the raw storage error.
+          if (/maximum allowed size|too large|payload/i.test(uploadError.message)) {
+            throw new Error(
+              `"${file.name}" is larger than the Supabase storage plan allows. The Free plan accepts files up to 50 MB; upgrade to Pro (and raise the Storage upload limit) to send files up to 1 GB.`,
+            );
+          }
+          throw new Error(`"${file.name}" could not be uploaded: ${uploadError.message}`);
+        }
+        uploaded.push({ path: outputPath, name: file.name });
       }
 
       const { data, error } = await supabase.functions.invoke('complete-request-with-output', {
         body: {
           requestId,
-          outputPath,
-          outputName: file.name,
+          outputs: uploaded,
           message: trimmedMessage,
         },
       });

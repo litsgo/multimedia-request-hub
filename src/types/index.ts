@@ -26,6 +26,7 @@ export interface Request {
   completion_output_name: string | null;
   completed_at: string | null;
   completion_message: string | null;
+  completion_outputs: unknown;
   facebook_post_image_url: string | null;
   dimension: string | null;
   created_at: string;

@@ -1,6 +1,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendSystemEmail } from '../_shared/system-email.ts';
-import { MAX_COMPLETION_MESSAGE_LENGTH, OUTPUT_BUCKET, OUTPUT_LINK_TTL_SECONDS, buildOutputEmail } from '../_shared/output-email.ts';
+import {
+  MAX_COMPLETION_MESSAGE_LENGTH,
+  MAX_OUTPUT_FILES,
+  OUTPUT_BUCKET,
+  OUTPUT_LINK_TTL_SECONDS,
+  type OutputFile,
+  buildOutputEmail,
+} from '../_shared/output-email.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -54,7 +61,7 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Only admins can complete requests and send outputs.' }, 403);
   }
 
-  let body: { requestId?: unknown; outputPath?: unknown; outputName?: unknown; message?: unknown };
+  let body: { requestId?: unknown; outputs?: unknown; outputPath?: unknown; outputName?: unknown; message?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -62,18 +69,34 @@ Deno.serve(async (request) => {
   }
 
   const requestId = typeof body.requestId === 'string' ? body.requestId : '';
-  const outputPath = typeof body.outputPath === 'string' ? body.outputPath : '';
-  const outputName = typeof body.outputName === 'string' ? body.outputName : '';
   const message = typeof body.message === 'string' ? body.message.trim() : '';
-  const pathParts = outputPath.split('/');
+  // Older clients send a single outputPath/outputName instead of an outputs list.
+  const rawOutputs: unknown[] = Array.isArray(body.outputs)
+    ? body.outputs
+    : [{ path: body.outputPath, name: body.outputName }];
+  const outputs: OutputFile[] = rawOutputs.map((item) => {
+    const entry = item as { path?: unknown; name?: unknown } | null;
+    return {
+      path: typeof entry?.path === 'string' ? entry.path : '',
+      name: typeof entry?.name === 'string' ? entry.name : '',
+    };
+  });
+  const isValidOutput = ({ path, name }: OutputFile) => {
+    const pathParts = path.split('/');
+    return (
+      Boolean(name) &&
+      name.length <= 255 &&
+      pathParts.length === 2 &&
+      pathParts[0] === requestId &&
+      !pathParts[1].includes('..')
+    );
+  };
 
   if (
     !requestId ||
-    !outputName ||
-    outputName.length > 255 ||
-    pathParts.length !== 2 ||
-    pathParts[0] !== requestId ||
-    pathParts[1].includes('..') ||
+    outputs.length === 0 ||
+    outputs.length > MAX_OUTPUT_FILES ||
+    !outputs.every(isValidOutput) ||
     message.length > MAX_COMPLETION_MESSAGE_LENGTH
   ) {
     return jsonResponse({ error: 'Request and output details are required.' }, 400);
@@ -83,9 +106,9 @@ Deno.serve(async (request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const removeOutput = async () => {
-    const { error } = await serviceClient.storage.from(OUTPUT_BUCKET).remove([outputPath]);
-    if (error) console.error('Unable to remove unused request output:', error.message);
+  const removeOutputs = async () => {
+    const { error } = await serviceClient.storage.from(OUTPUT_BUCKET).remove(outputs.map((output) => output.path));
+    if (error) console.error('Unable to remove unused request outputs:', error.message);
   };
 
   const { data: requestRecord, error: requestError } = await serviceClient
@@ -95,48 +118,48 @@ Deno.serve(async (request) => {
     .maybeSingle();
 
   if (requestError) {
-    await removeOutput();
+    await removeOutputs();
     return jsonResponse({ error: 'Unable to load the request.' }, 500);
   }
   if (!requestRecord) {
-    await removeOutput();
+    await removeOutputs();
     return jsonResponse({ error: 'Request not found.' }, 404);
   }
   if (requestRecord.status === 'completed') {
-    await removeOutput();
+    await removeOutputs();
     return jsonResponse({ error: 'This request is already completed.' }, 409);
   }
 
   const recipientEmail = requestRecord.employee?.email;
   if (!recipientEmail) {
-    await removeOutput();
+    await removeOutputs();
     return jsonResponse({ error: 'The requester does not have a registered email address.' }, 422);
   }
 
-  const { data: signedOutput, error: signedUrlError } = await serviceClient.storage
-    .from(OUTPUT_BUCKET)
-    .createSignedUrl(outputPath, OUTPUT_LINK_TTL_SECONDS, { download: outputName });
+  const files: { name: string; downloadUrl: string }[] = [];
+  for (const output of outputs) {
+    const { data: signedOutput, error: signedUrlError } = await serviceClient.storage
+      .from(OUTPUT_BUCKET)
+      .createSignedUrl(output.path, OUTPUT_LINK_TTL_SECONDS, { download: output.name });
 
-  if (signedUrlError || !signedOutput?.signedUrl) {
-    await removeOutput();
-    return jsonResponse({ error: 'Unable to create a private output download link.' }, 400);
+    if (signedUrlError || !signedOutput?.signedUrl) {
+      await removeOutputs();
+      return jsonResponse({ error: `Unable to create a private download link for "${output.name}".` }, 400);
+    }
+    files.push({ name: output.name, downloadUrl: signedOutput.signedUrl });
   }
 
-  const downloadUrl = signedOutput.signedUrl;
-  const taskId = requestRecord.task_id;
-  const requesterName = requestRecord.employee?.full_name ?? 'Requester';
   const { subject, text: emailText, html: emailHtml } = buildOutputEmail({
-    requesterName,
-    taskId,
-    outputName,
-    downloadUrl,
+    requesterName: requestRecord.employee?.full_name ?? 'Requester',
+    taskId: requestRecord.task_id,
+    files,
     message,
   });
 
   try {
     await sendSystemEmail({ to: recipientEmail, subject, text: emailText, html: emailHtml });
   } catch (error) {
-    await removeOutput();
+    await removeOutputs();
     console.error('Output email could not be sent:', error instanceof Error ? error.message : error);
     return jsonResponse({
       error: `The output email could not be sent${error instanceof Error ? ` (${error.message})` : ''}.`,
@@ -147,8 +170,9 @@ Deno.serve(async (request) => {
     .from('requests')
     .update({
       status: 'completed',
-      completion_output_path: outputPath,
-      completion_output_name: outputName,
+      completion_outputs: outputs,
+      completion_output_path: outputs[0].path,
+      completion_output_name: outputs[0].name,
       completion_message: message || null,
       completed_at: new Date().toISOString(),
     })

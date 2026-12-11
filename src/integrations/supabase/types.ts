@@ -133,6 +133,7 @@ export type Database = {
           created_at: string
           completed_at: string | null
           completion_message: string | null
+          completion_outputs: Json | null
           completion_output_name: string | null
           completion_output_path: string | null
           date_requested: string
@@ -152,6 +153,7 @@ export type Database = {
           created_at?: string
           completed_at?: string | null
           completion_message?: string | null
+          completion_outputs?: Json | null
           completion_output_name?: string | null
           completion_output_path?: string | null
           date_requested?: string
@@ -171,6 +173,7 @@ export type Database = {
           created_at?: string
           completed_at?: string | null
           completion_message?: string | null
+          completion_outputs?: Json | null
           completion_output_name?: string | null
           completion_output_path?: string | null
           date_requested?: string

@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendSystemEmail } from '../_shared/system-email.ts';
-import { OUTPUT_BUCKET, OUTPUT_LINK_TTL_SECONDS, buildOutputEmail } from '../_shared/output-email.ts';
+import { OUTPUT_BUCKET, OUTPUT_LINK_TTL_SECONDS, buildOutputEmail, getRequestOutputs } from '../_shared/output-email.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,7 +16,7 @@ function jsonResponse(body: Record<string, unknown>, status = 200): Response {
 }
 
 // Admin only: email a completed request's output to the requester again, with a fresh
-// 30-day download link (for when the first email was missed or the link expired).
+// 30-day download links (for when the first email was missed or the link expired).
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -67,7 +67,7 @@ Deno.serve(async (request) => {
   });
   const { data: requestRecord, error: requestError } = await serviceClient
     .from('requests')
-    .select('id, task_id, status, completion_output_path, completion_output_name, completion_message, employee:employees(full_name, email)')
+    .select('id, task_id, status, completion_output_path, completion_output_name, completion_outputs, completion_message, employee:employees(full_name, email)')
     .eq('id', requestId)
     .maybeSingle();
 
@@ -78,7 +78,8 @@ Deno.serve(async (request) => {
   if (!requestRecord) {
     return jsonResponse({ error: 'Request not found.' }, 404);
   }
-  if (requestRecord.status !== 'completed' || !requestRecord.completion_output_path) {
+  const outputs = getRequestOutputs(requestRecord);
+  if (requestRecord.status !== 'completed' || outputs.length === 0) {
     return jsonResponse({ error: 'Only completed requests with an uploaded output can be resent.' }, 409);
   }
 
@@ -87,21 +88,23 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'The requester does not have a registered email address.' }, 422);
   }
 
-  const outputName = requestRecord.completion_output_name ?? 'output';
-  const { data: signedOutput, error: signedUrlError } = await serviceClient.storage
-    .from(OUTPUT_BUCKET)
-    .createSignedUrl(requestRecord.completion_output_path, OUTPUT_LINK_TTL_SECONDS, { download: outputName });
+  const files: { name: string; downloadUrl: string }[] = [];
+  for (const output of outputs) {
+    const { data: signedOutput, error: signedUrlError } = await serviceClient.storage
+      .from(OUTPUT_BUCKET)
+      .createSignedUrl(output.path, OUTPUT_LINK_TTL_SECONDS, { download: output.name });
 
-  if (signedUrlError || !signedOutput?.signedUrl) {
-    console.error('Unable to create a new output link:', signedUrlError?.message);
-    return jsonResponse({ error: 'The output file could not be found. It may have been removed from storage.' }, 404);
+    if (signedUrlError || !signedOutput?.signedUrl) {
+      console.error('Unable to create a new output link:', signedUrlError?.message);
+      return jsonResponse({ error: `"${output.name}" could not be found. It may have been removed from storage.` }, 404);
+    }
+    files.push({ name: output.name, downloadUrl: signedOutput.signedUrl });
   }
 
   const { subject, text, html } = buildOutputEmail({
     requesterName: requestRecord.employee?.full_name ?? 'Requester',
     taskId: requestRecord.task_id,
-    outputName,
-    downloadUrl: signedOutput.signedUrl,
+    files,
     message: requestRecord.completion_message,
     resend: true,
   });
