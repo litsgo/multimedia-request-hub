@@ -27,6 +27,8 @@ interface ReqiConfirmDialogProps {
   pending?: boolean;
   destructive?: boolean;
   onConfirm: () => void;
+  /** Runs when the cancel button is clicked, before the dialog closes. */
+  onCancel?: () => void;
   /** Extra content shown under the description, such as a form field. */
   children?: ReactNode;
 }
@@ -46,6 +48,7 @@ export function ReqiConfirmDialog({
   pending = false,
   destructive = false,
   onConfirm,
+  onCancel,
   children,
 }: ReqiConfirmDialogProps) {
   return (
@@ -69,7 +72,7 @@ export function ReqiConfirmDialog({
         </AlertDialogHeader>
         {children}
         <AlertDialogFooter className="sm:justify-center">
-          <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending} onClick={onCancel}>{cancelLabel}</AlertDialogCancel>
           <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm} disabled={pending}>
             {pending && pendingLabel ? pendingLabel : confirmLabel}
           </Button>
